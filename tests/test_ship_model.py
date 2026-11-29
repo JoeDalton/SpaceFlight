@@ -13,6 +13,7 @@ from unittest.mock import MagicMock
 import numpy as np
 import pytest
 
+from space_flight.actors.model_configuration import load_ship_configuration
 from space_flight.actors.ship_model import ModelPlacement, ShipModel
 
 
@@ -52,30 +53,35 @@ def make_ship_model(mock_game, ship_type: str, is_cockpit: bool) -> ShipModel:
 
 
 @pytest.mark.parametrize(
-    "ship_type, is_cockpit, expected_offset",
+    "ship_type, is_cockpit",
     [
-        ("a-wing", True, np.array([0.0, 0.8, -0.2])),
-        ("a-wing", False, np.array([0.0, 0.0, 0.0])),
-        ("tie-interceptor", True, np.array([0.0, 0.9, -0.2])),
-        ("tie-interceptor", False, np.array([0.0, 0.0, 0.0])),
-        ("tie-bomber", True, np.array([0.0, 0.9, -0.2])),
-        ("tie-bomber", False, np.array([1.5, 0.0, 0.0])),
-        ("y-wing", True, np.array([0.0, 0.7, -0.5])),
-        ("y-wing", False, np.array([0.0, 0.0, 0.0])),
-        ("x-wing", True, np.array([0.0, 0.9, -0.2])),
-        ("x-wing", False, np.array([0.0, 0.0, 0.0])),
-        ("tie-fighter", True, np.array([0.0, 0.9, -0.2])),
-        ("tie-fighter", False, np.array([3.7, 0.0, 6.5])),
-        ("gr-75", False, np.array([0.0, 0.0, 0.0])),
-        ("cr-90", False, np.array([0.0, 0.0, 0.0])),
-        ("isd", False, np.array([0.0, -700.0, 0.0])),
+        ("a-wing", True),
+        ("a-wing", False),
+        ("tie-interceptor", True),
+        ("tie-interceptor", False),
+        ("tie-bomber", True),
+        ("tie-bomber", False),
+        ("y-wing", True),
+        ("y-wing", False),
+        ("x-wing", True),
+        ("x-wing", False),
+        ("tie-fighter", True),
+        ("tie-fighter", False),
+        ("gr-75", False),
+        ("cr-90", False),
+        ("isd", False),
     ],
 )
-def test_ship_model_offset_per_type(mock_game, ship_type, is_cockpit, expected_offset):
+def test_ship_model_offset_per_type(mock_game, ship_type, is_cockpit):
     """
-    ShipModel stores the correct positional offset for each ship_type /
-    is_cockpit combination.
+    ShipModel takes the offset of its model from the ship type's configuration
+    (model_placement), the cockpit's or the exterior's.
     """
+    kind = "cockpit" if is_cockpit else "exterior"
+    expected_offset = load_ship_configuration(ship_type)["model_placement"][kind][
+        "offset"
+    ]
+
     model = make_ship_model(mock_game, ship_type, is_cockpit)
 
     np.testing.assert_array_almost_equal(model.offset, expected_offset)

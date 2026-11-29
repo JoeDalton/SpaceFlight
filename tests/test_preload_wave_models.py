@@ -16,7 +16,7 @@ from space_flight.game.scenario import WaveSpec
 
 def test_exterior_model_path():
     assert exterior_model_path("cr-90") == (
-        DATAFILES_PATH / "models/ships/cr-90/scene.gltf"
+        DATAFILES_PATH / "models/ships/cr-90/exterior/scene.gltf"
     )
     assert exterior_model_path("no-such-ship") is None
 

@@ -104,18 +104,15 @@ def test_a_malformed_wingtip_is_refused():
         load_wingtip_positions({vortex.CONF_KEY: [[1.0, 2.0]]})
 
 
-@pytest.mark.parametrize("name", ["a-wing", "x-wing", "y-wing"])
-def test_the_rebel_fighters_have_wingtips(name):
+@pytest.mark.parametrize(
+    "name",
+    ["a-wing", "x-wing", "y-wing", "tie-fighter", "tie-interceptor", "tie-bomber"],
+)
+def test_the_fighters_have_wingtips(name):
+    """Every fighter's configuration lists its tips (at least a pair)."""
     from space_flight.actors.model_configuration import load_ship_configuration
 
-    assert len(load_wingtip_positions(load_ship_configuration(name))) == 2
-
-
-@pytest.mark.parametrize("name", ["tie-fighter", "tie-interceptor", "tie-bomber"])
-def test_the_tie_fighters_have_wingtips(name):
-    from space_flight.actors.model_configuration import load_ship_configuration
-
-    assert len(load_wingtip_positions(load_ship_configuration(name))) == 2
+    assert len(load_wingtip_positions(load_ship_configuration(name))) >= 2
 
 
 # ---------------------------

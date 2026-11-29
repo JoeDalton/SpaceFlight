@@ -49,15 +49,13 @@ COMMON_ASSETS_TO_LOAD: dict[Path, dict[str, Any]] = {
     DATAFILES_PATH / "models/ships/tie-bomber/exterior/scene.gltf": {"type": "model"},
     DATAFILES_PATH / "models/ships/tie-fighter/exterior/scene.gltf": {"type": "model"},
     # Capital ships (heavy glTF — preload so the level build never blocks on them)
-    DATAFILES_PATH / "models/ships/gr-75/scene.gltf": {"type": "model"},
-    DATAFILES_PATH / "models/ships/cr-90/scene.gltf": {"type": "model"},
+    DATAFILES_PATH / "models/ships/gr-75/exterior/scene.gltf": {"type": "model"},
+    DATAFILES_PATH / "models/ships/cr-90/exterior/scene.gltf": {"type": "model"},
     DATAFILES_PATH / "models/turrets/test/turret.glb": {
         "type": "model",
         "flatten": False,
     },
-    DATAFILES_PATH / "models/star_wars_imperial-class_star_destroyer/scene.gltf": {
-        "type": "model"
-    },
+    DATAFILES_PATH / "models/ships/isd/exterior/scene.gltf": {"type": "model"},
     # Battle sounds
     DATAFILES_PATH / "sounds/impacts/player_crash/short": {
         "type": "3d_sound",
