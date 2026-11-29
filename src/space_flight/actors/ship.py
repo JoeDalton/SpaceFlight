@@ -265,6 +265,10 @@ class Ship(Pawn):
         self.state_dot = np.zeros(10)
         self.state_dot_previous = np.zeros(10)
         self.pqr = np.zeros(3)
+        # Angle of attack and side-slip of the airflow, degrees (0 without
+        # airflow: space flight model, no speed, warp)
+        self.angle_of_attack_deg = 0.0
+        self.side_slip_angle_deg = 0.0
         self.scalar_thrust_n = 0
 
         # Prepare state corrections due to collisions
@@ -594,6 +598,8 @@ class Ship(Pawn):
             speed_norm_squared = speed_norm**2
             if math.isnan(speed_norm) or (speed_norm <= 1e-4):
                 # No lift or drag without speed
+                self.angle_of_attack_deg = 0.0
+                self.side_slip_angle_deg = 0.0
                 self.drag_n = np.zeros(3)
                 self.lift_n = np.zeros(3)
                 self.lift_body_n = np.zeros(3)
@@ -610,19 +616,21 @@ class Ship(Pawn):
                 airflow_direction_body = (
                     np.array((airflow_x, airflow_y, airflow_z)) / speed_norm
                 )
-                angle_of_attack_deg = -math.degrees(math.atan2(-airflow_z, -airflow_y))
+                self.angle_of_attack_deg = -math.degrees(
+                    math.atan2(-airflow_z, -airflow_y)
+                )
                 # Clamp before arcsin: the ratio is mathematically in [-1, 1]
                 # (a velocity component over the speed norm) but float error can
                 # push it just past ±1, making arcsin return NaN.
-                side_slip_angle_deg = math.degrees(
+                self.side_slip_angle_deg = math.degrees(
                     math.asin(clamp(airflow_x / speed_norm, -1.0, 1.0))
                 )
                 self.lift_body_n = speed_norm_squared * (
                     self.lift_factor
-                    * angle_of_attack_deg
+                    * self.angle_of_attack_deg
                     * cross3(airflow_direction_body, RIGHT_BODY)
                     + self.lateral_lift_factor
-                    * side_slip_angle_deg
+                    * self.side_slip_angle_deg
                     * cross3(
                         UP_BODY,
                         airflow_direction_body,
@@ -658,6 +666,8 @@ class Ship(Pawn):
 
         elif FLIGHT_MODEL == "space":
             # Neither lift nor drag
+            self.angle_of_attack_deg = 0.0
+            self.side_slip_angle_deg = 0.0
             self.drag_n = np.zeros(3)
             self.lift_n = np.zeros(3)
             self.lift_body_n = np.zeros(3)
@@ -696,6 +706,8 @@ class Ship(Pawn):
         relax_time_s = max(WARP_RELAX_TIME_S, WARP_RELAX_MIN_FRAMES * dt)
         target_velocity = self.warp_target_speed_mps * self.forward
         self.thrust_n = np.zeros(3)
+        self.angle_of_attack_deg = 0.0
+        self.side_slip_angle_deg = 0.0
         self.drag_n = np.zeros(3)
         self.lift_n = np.zeros(3)
         self.lift_body_n = np.zeros(3)

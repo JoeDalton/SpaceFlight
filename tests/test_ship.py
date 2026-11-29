@@ -794,3 +794,28 @@ def test_move_ship_physics_renormalization_leaves_the_rest_of_the_state():
     np.testing.assert_allclose(ship.position, [1.0, 2.0, 3.0])
     np.testing.assert_allclose(ship.speed, [4.0, 5.0, 6.0])
     np.testing.assert_allclose(ship.orientation, [1.0, 0.0, 0.0, 0.0])
+
+
+def test_ship_keeps_its_angle_of_attack_and_side_slip():
+    """The airflow angles of the last derivatives are readable on the ship."""
+    speed = np.array([10.0, 200.0, 20.0])  # nose off the velocity, up and sideways
+    ship = _make_simple_flying_ship(speed, lift_inefficiency=0.0)
+
+    ship.compute_derivatives()
+
+    assert abs(ship.angle_of_attack_deg) == pytest.approx(
+        np.degrees(np.arctan2(20.0, 200.0))
+    )
+    assert abs(ship.side_slip_angle_deg) == pytest.approx(
+        np.degrees(np.arcsin(10.0 / magnitude(speed)))
+    )
+
+
+def test_ship_without_airflow_has_no_angle_of_attack():
+    ship = _make_simple_flying_ship(np.zeros(3), lift_inefficiency=0.0)
+    ship.angle_of_attack_deg = ship.side_slip_angle_deg = 12.0
+
+    ship.compute_derivatives()
+
+    assert ship.angle_of_attack_deg == 0.0
+    assert ship.side_slip_angle_deg == 0.0
