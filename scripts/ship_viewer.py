@@ -10,6 +10,18 @@ cockpit or exterior) can be loaded too, with its offset from the first one in
 fields as well. Drag the mouse to orbit (left), pan (middle) and zoom (right or
 wheel).
 
+Two generators, each behind a button at the bottom left, work from the first
+ship's configuration:
+
+- "Wingtip vortices" (``wingtip_vortex_positions``) flies the ship round a
+  circle, banked, at the angle of attack and air density of the fields, so its
+  tips leave their trails as in game. Zoom out to see the circle. Switching it
+  off puts the ship back at the origin.
+- "Laser fire" (``cannon_positions``, ``laser_fire_rate``, ``laser_color``,
+  ``laser_base_range_m``) fires the ship's bolts forward, cannon after cannon.
+
+A button is disabled when the ship's configuration has nothing for it.
+
 Usage:
     poetry run python scripts/ship_viewer.py x-wing
     poetry run python scripts/ship_viewer.py tie-fighter --cockpit
@@ -21,33 +33,48 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import math
 from types import SimpleNamespace
 
-from direct.gui.DirectGui import DirectEntry
+import numpy as np
+from direct.gui.DirectGui import DGG, DirectCheckButton, DirectEntry
 from direct.gui.OnscreenText import OnscreenText
 from direct.showbase.ShowBase import ShowBase
 from panda3d.core import (
     AmbientLight,
     CardMaker,
+    ClockObject,
     DirectionalLight,
     LineSegs,
     NodePath,
     OrthographicLens,
     TextNode,
     TransparencyAttrib,
+    Vec3,
 )
 
+from space_flight.actors.model_configuration import load_ship_configuration
 from space_flight.actors.ship_model import ShipModel
+from space_flight.fx.wingtip_vortex import (
+    AOA_FULL_DEG,
+    WingtipVortexFX,
+    load_wingtip_positions,
+)
+from space_flight.game.render_origin import RenderOrigin
 from space_flight.global_architecture.asset_manager import AssetManager
 from space_flight.global_architecture.graphics_settings import GraphicsSettings
+from space_flight.weapons.laser_cannon import (
+    GLOW_TINTS,
+    LASER_SPEED_MPS,
+    build_laser_visual,
+)
 
 #: Panda's own unit sphere
 SPHERE_MODEL = "models/misc/sphere"
 SPHERE_COLOR = (1.0, 0.0, 0.0, 0.6)
 DEFAULT_RADIUS_M = 0.2
 DEFAULT_POSITION_M = (5.0, 0.0, 0.0)
-#: Where a second ship starts, relative to the first: to its right, clear of it
-DEFAULT_SECOND_OFFSET_M = (30.0, 0.0, 0.0)
+DEFAULT_SECOND_OFFSET_M = (0.0, 0.0, 0.0)
 #: How far the camera starts, in radii of the ship's bounding sphere
 START_DISTANCE_IN_RADII = 2.5
 BACKGROUND_COLOR = (0.08, 0.08, 0.1, 1.0)
@@ -59,9 +86,180 @@ AXES = (
     ("Y", (0.2, 1.0, 0.2), (0.0, 1.0, 0.0)),
     ("Z", (0.3, 0.5, 1.0), (0.0, 0.0, 1.0)),
 )
+#: The light the viewer's lights stand for, as the world's ``light_at`` gives it
+#: (direct sun, ambient sky): the vortices' trails take it
+SUN_LIGHT = (2.6, 2.55, 2.4)
+SKY_LIGHT = (0.45, 0.45, 0.5)
+#: The vortex generator: the ship flies a banked circle, from the origin and
+#: heading +Y, turning right. The defaults of its fields: the angle of attack
+#: and the air density the vortices emit by, the speed and the circle's radius
+DEFAULT_AOA_DEG = AOA_FULL_DEG
+DEFAULT_AIR_DENSITY = 1.0
+DEFAULT_FLIGHT_SPEED_MPS = 40.0
+DEFAULT_TURN_RADIUS_M = 30.0
+BANK_DEG = 60.0
+#: Fields whose value must be above (strict) or at least a minimum
+FIELD_MINIMUMS = {
+    "radius": (0.0, True),
+    "speed": (0.0, True),
+    "turn_r": (0.0, True),
+    "density": (0.0, False),
+}
 TRIHEDRON_TEXTURE_SIZE = 256
 TRIHEDRON_SIZE = 0.4
 TRIHEDRON_MARGIN = 0.05
+
+
+class ViewerScene:
+    """
+    What the effects ask of a game's scene: the same air everywhere and the
+    viewer's own light, and nothing to track.
+    """
+
+    def __init__(self):
+        self.density = DEFAULT_AIR_DENSITY
+
+    def air_density(self, position) -> float:
+        return self.density
+
+    def light_at(self, position) -> tuple[np.ndarray, np.ndarray]:
+        return np.array(SUN_LIGHT), np.array(SKY_LIGHT)
+
+    def track_model(self, node) -> None:
+        pass
+
+    def track_translucent(self, node) -> None:
+        pass
+
+    def untrack_translucent(self, node) -> None:
+        pass
+
+
+class FlyingShip:
+    """
+    The viewer's ship as the effects read a ship in game (``position``, ``speed``,
+    ``right``, ``forward``, ``up``, ``angle_of_attack_deg``), flying a banked
+    circle on request.
+    """
+
+    def __init__(self, node: NodePath, game: SimpleNamespace):
+        """
+        :param node: The ship's node
+        :param game: The viewer's game (root node, render origin)
+        """
+        self.node = node
+        self.game = game
+        self.angle_of_attack_deg = 0.0
+        self.reset()
+
+    def fly(self, elapsed_s: float, speed_mps: float, turn_radius_m: float) -> None:
+        """
+        Put the ship where a right turn of the given radius, flown at that speed
+        from the origin heading +Y, has taken it after some time. Banked into the
+        turn.
+
+        :param elapsed_s: The time since it started
+        :param speed_mps: Its speed
+        :param turn_radius_m: The circle's radius
+        """
+        angle = speed_mps * elapsed_s / turn_radius_m
+        self.node.setPos(
+            turn_radius_m * (1.0 - math.cos(angle)), turn_radius_m * math.sin(angle), 0
+        )
+        self.node.setHpr(-math.degrees(angle), 0, BANK_DEG)
+        self._read()
+        self.speed = speed_mps * self.forward
+
+    def reset(self) -> None:
+        """
+        Back at the origin, at rest and level.
+        """
+        self.node.setPos(0, 0, 0)
+        self.node.setHpr(0, 0, 0)
+        self._read()
+        self.speed = np.zeros(3)
+
+    def _read(self) -> None:
+        root = self.game.root_node
+        self.position = self.game.render_origin.to_world(self.node.getPos(root))
+        self.right = np.array(root.getRelativeVector(self.node, Vec3(1, 0, 0)))
+        self.forward = np.array(root.getRelativeVector(self.node, Vec3(0, 1, 0)))
+        self.up = np.array(root.getRelativeVector(self.node, Vec3(0, 0, 1)))
+
+
+class LaserGenerator:
+    """
+    Fires a ship's laser bolts as its configuration says: from each of its
+    ``cannon_positions`` in turn, forward, at its ``laser_fire_rate``, in its
+    ``laser_color``, each lasting ``laser_base_range_m`` of travel. The bolts are
+    the game's (:func:`build_laser_visual`), coasting in a straight line.
+    """
+
+    def __init__(self, game: SimpleNamespace, ship_node: NodePath, conf: dict):
+        """
+        :param game: The viewer's game
+        :param ship_node: The ship's node
+        :param conf: The ship's configuration
+        """
+        self.game = game
+        self.ship_node = ship_node
+        self.cannon_nodes = []
+        for position in conf["cannon_positions"]:
+            node = ship_node.attachNewNode("cannon")
+            node.setPos(*position)
+            self.cannon_nodes.append(node)
+        self.fire_delay_s = 1.0 / conf["laser_fire_rate"]
+        self.life_time_s = conf["laser_base_range_m"] / LASER_SPEED_MPS
+        self.color = GLOW_TINTS[conf["laser_color"]]
+        self.next_cannon = 0
+        self.last_fire_s = -math.inf
+        #: (node, start position, velocity, launch time) of the bolts in flight
+        self.bolts: list[tuple[NodePath, np.ndarray, np.ndarray, float]] = []
+
+    def update(self, now_s: float, ship_speed_mps: np.ndarray) -> None:
+        """
+        Fire what the rate asks for, move the bolts and remove those that have
+        reached the end of their range.
+
+        :param now_s: The current time
+        :param ship_speed_mps: The ship's velocity, which its bolts add to theirs
+        """
+        if now_s - self.last_fire_s >= self.fire_delay_s:
+            self.last_fire_s = now_s
+            self._fire(now_s, ship_speed_mps)
+        origin = self.game.render_origin
+        alive = []
+        for node, start, velocity, launch_s in self.bolts:
+            elapsed_s = now_s - launch_s
+            if elapsed_s > self.life_time_s:
+                node.removeNode()
+                continue
+            node.setPos(*origin.to_local(start + velocity * elapsed_s))
+            alive.append((node, start, velocity, launch_s))
+        self.bolts = alive
+
+    def _fire(self, now_s: float, ship_speed_mps: np.ndarray) -> None:
+        root = self.game.root_node
+        origin = self.game.render_origin
+        cannon = self.cannon_nodes[self.next_cannon]
+        self.next_cannon = (self.next_cannon + 1) % len(self.cannon_nodes)
+        start = origin.to_world(cannon.getPos(root))
+        forward = np.array(root.getRelativeVector(self.ship_node, Vec3(0, 1, 0)))
+        velocity = LASER_SPEED_MPS * forward + ship_speed_mps
+        node = build_laser_visual(self.game, start, velocity, self.color)
+        node.setPos(*origin.to_local(start))
+        self.bolts.append((node, start, velocity, now_s))
+
+    def clean(self) -> None:
+        """
+        Remove the bolts and the cannon nodes.
+        """
+        for node, *_ in self.bolts:
+            node.removeNode()
+        self.bolts = []
+        for node in self.cannon_nodes:
+            node.removeNode()
+        self.cannon_nodes = []
 
 
 class ShipViewer(ShowBase):
@@ -101,12 +299,23 @@ class ShipViewer(ShowBase):
             self.graphics_settings.config["compatibility"][
                 "alternate_model_orientation"
             ] = alternate_model_orientation
-        # What ShipModel asks of the game: the root node, the app, no scene
+        # What the models and the effects ask of the game
+        root_node = self.render.attachNewNode("world")
+        self.scene = ViewerScene()
         self.game = SimpleNamespace(
-            app=self, root_node=self.render.attachNewNode("world"), scene=None
+            app=self,
+            root_node=root_node,
+            render_origin=RenderOrigin(root_node),
+            game_time=SimpleNamespace(
+                get_current_time=ClockObject.getGlobalClock().getFrameTime
+            ),
+            method_lists={},
+            scene=self.scene,
         )
         self._add_lights()
 
+        self.ship_conf = load_ship_configuration(ship_type)
+        self.wingtips = load_wingtip_positions(self.ship_conf)
         self.ship_node = self.game.root_node.attachNewNode("ship")
         self.ship_node.setPos(0, 0, 0)
         self.ship_model = ShipModel(
@@ -114,7 +323,12 @@ class ShipViewer(ShowBase):
             parent_node=self.ship_node,
             ship_type=ship_type,
             is_cockpit=is_cockpit,
+            conf=self.ship_conf,
         )
+        self.flyer = FlyingShip(self.ship_node, self.game)
+        self.vortex_fx: WingtipVortexFX | None = None
+        self.laser: LaserGenerator | None = None
+        self.flight_start_s = 0.0
 
         self.second_ship_node = None
         self.second_ship_model = None
@@ -132,7 +346,8 @@ class ShipViewer(ShowBase):
         self.sphere.setColor(*SPHERE_COLOR)
         self.sphere.setTransparency(TransparencyAttrib.MAlpha)
         self.entries: dict[str, DirectEntry] = {}
-        self.defaults: dict[str, float] = {}
+        #: The fields' values, as last applied
+        self.values: dict[str, float] = {}
         self._add_fields(
             {
                 "radius": ("radius (m)", radius_m),
@@ -149,9 +364,20 @@ class ShipViewer(ShowBase):
                     "dz": ("ship 2 dz", second_offset_m[2]),
                 }
             )
+        if self.wingtips:
+            self._add_fields(
+                {
+                    "aoa": ("AoA (deg)", DEFAULT_AOA_DEG),
+                    "density": ("air density", DEFAULT_AIR_DENSITY),
+                    "speed": ("speed (m/s)", DEFAULT_FLIGHT_SPEED_MPS),
+                    "turn_r": ("turn radius (m)", DEFAULT_TURN_RADIUS_M),
+                }
+            )
         self.apply_fields()
+        self._add_toggles()
         self._frame_ship()
         self._build_trihedron()
+        self.taskMgr.add(self._update, "viewer-update", sort=10)
 
     def _add_lights(self) -> None:
         ambient = AmbientLight("ambient")
@@ -191,50 +417,108 @@ class ShipViewer(ShowBase):
                 command=self.apply_fields,
                 focusOutCommand=self.apply_fields,
             )
-            self.defaults[name] = value
+            self.values[name] = value
 
-    def _read_field(self, name: str, fallback: float) -> float:
+    def _read_field(self, name: str) -> float:
         """
         :param name: A field's name
-        :param fallback: What to keep if the field is not a number (or, for the
-            radius, not positive)
-        :return: The field's value; the field is rewritten with it
+        :return: The field's value; the field is rewritten with it. What the field
+            had before is kept if it is not a number (or not above its minimum)
         """
         entry = self.entries[name]
         try:
             value = float(entry.get())
         except ValueError:
-            value = fallback
-        if name == "radius" and value <= 0.0:
-            value = fallback
+            value = self.values[name]
+        if name in FIELD_MINIMUMS:
+            minimum, strict = FIELD_MINIMUMS[name]
+            if value < minimum or (strict and value == minimum):
+                value = self.values[name]
         entry.enterText(f"{value:g}")
         return value
 
     def apply_fields(self, _text: str | None = None) -> None:
         """
-        Read the fields into the sphere and the second ship. A field that is not
-        a number (or a radius that is not positive) is put back to what it was.
+        Read the fields into the sphere, the second ship and the generators. A
+        field that is not a number (or not above its minimum) is put back to what
+        it was.
         """
-        # What each field is now: the first read (before any apply) is the
-        # initial value
-        current = {
-            "radius": self.sphere.getScale()[0],
-            **dict(zip("xyz", self.sphere.getPos(), strict=True)),
-        }
-        if self.second_ship_node is not None:
-            current.update(
-                dict(
-                    zip(("dx", "dy", "dz"), self.second_ship_node.getPos(), strict=True)
-                )
-            )
-        values = {
-            name: self._read_field(name, current.get(name, self.defaults[name]))
-            for name in self.entries
-        }
+        self.values = {name: self._read_field(name) for name in self.entries}
+        values = self.values
         self.sphere.setScale(values["radius"])
         self.sphere.setPos(values["x"], values["y"], values["z"])
         if self.second_ship_node is not None:
             self.second_ship_node.setPos(values["dx"], values["dy"], values["dz"])
+
+    def _add_toggles(self) -> None:
+        """
+        The buttons that switch the generators on and off, bottom left. A
+        generator the ship's configuration has nothing for is disabled.
+        """
+        has_cannons = "cannon_positions" in self.ship_conf
+        toggles = (
+            ("Wingtip vortices", self._toggle_vortices, bool(self.wingtips)),
+            ("Laser fire", self._toggle_laser, has_cannons),
+        )
+        for row, (label, command, available) in enumerate(toggles):
+            DirectCheckButton(
+                parent=self.a2dBottomLeft,
+                text=label if available else f"{label} (not in the config)",
+                text_fg=(1, 1, 1, 1) if available else (0.5, 0.5, 0.5, 1),
+                text_align=TextNode.ALeft,
+                pos=(0.12, 0, 0.1 + row * 0.1),
+                scale=0.05,
+                command=command,
+                state=DGG.NORMAL if available else DGG.DISABLED,
+                frameColor=(0.2, 0.2, 0.25, 1),
+                boxPlacement="left",
+            )
+
+    def _toggle_vortices(self, on: bool) -> None:
+        """
+        Start flying the ship round its circle with its wingtip vortices on, or
+        stop and put it back at the origin (what its trails left fades out).
+        """
+        if on:
+            self.flight_start_s = self.game.game_time.get_current_time()
+            self.vortex_fx = WingtipVortexFX(
+                game=self.game, owner=self.flyer, positions=self.wingtips
+            )
+        else:
+            self.vortex_fx.clean()
+            self.vortex_fx = None
+            self.flyer.reset()
+
+    def _toggle_laser(self, on: bool) -> None:
+        """
+        Start or stop firing the ship's lasers.
+        """
+        if on:
+            self.laser = LaserGenerator(self.game, self.ship_node, self.ship_conf)
+        else:
+            self.laser.clean()
+            self.laser = None
+
+    def _update(self, task):
+        """
+        Every frame: fly the ship, run the generators and the effects' own tasks.
+        """
+        now_s = self.game.game_time.get_current_time()
+        if self.vortex_fx is not None:
+            self.scene.density = self.values["density"]
+            self.flyer.angle_of_attack_deg = self.values["aoa"]
+            self.flyer.fly(
+                now_s - self.flight_start_s,
+                self.values["speed"],
+                self.values["turn_r"],
+            )
+            self.vortex_fx.update()
+        if self.laser is not None:
+            self.laser.update(now_s, self.flyer.speed)
+        for methods in list(self.game.method_lists.values()):
+            for method in methods:
+                method()
+        return task.cont
 
     def _build_trihedron(self) -> None:
         """
