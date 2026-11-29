@@ -22,6 +22,7 @@ from space_flight import (
 from space_flight.actors.pawn import Pawn
 from space_flight.actors.ship_model import ShipModel
 from space_flight.fx.damage_fx import DamageFX
+from space_flight.fx.wingtip_vortex import WingtipVortexFX, load_wingtip_positions
 from space_flight.game.collisions import attach_collision_sphere
 from space_flight.utils import (
     clamp,
@@ -291,6 +292,15 @@ class Ship(Pawn):
         self.damage_fx = self._build_damage_fx()
         if self.damage_fx is not None:
             self.parent.add_task(method=self.damage_fx.update)
+
+        # Wingtip vortices of a ship pulling hard in the air (if it has wingtips)
+        self.vortex_fx = None
+        wingtips = load_wingtip_positions(self.conf)
+        if wingtips:
+            self.vortex_fx = WingtipVortexFX(
+                game=self.game, owner=self, positions=wingtips
+            )
+            self.parent.add_task(method=self.vortex_fx.update)
 
         # Body-frame bounding box for AI that needs the target's extents (the
         # capital-ship orbit's oriented bounding box); the reader rotates it by the
@@ -1181,6 +1191,10 @@ class Ship(Pawn):
             if self.damage_fx is not None:
                 self.damage_fx.clean()
                 self.damage_fx = None
+            # Let the wingtip vortices fade out where they are
+            if self.vortex_fx is not None:
+                self.vortex_fx.clean()
+                self.vortex_fx = None
             # Remove node
             self.node.remove_node()
             self.node = None

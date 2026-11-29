@@ -686,7 +686,7 @@ def test_trail_points_keep_the_emission_they_were_recorded_with(game):
     style = trail.style
     expected = np.array(
         [
-            trail.brightness
+            trail.opacity
             * p.emission
             * np.clip(1.0 - (now - p.time) / style.duration_s, 0.0, 1.0)
             ** style.fade_power
@@ -775,3 +775,29 @@ def test_trail_does_not_duplicate_its_head_onto_a_recorded_point(game):
     for points in captured:
         for a, b in zip(points, points[1:]):
             assert np.linalg.norm(a.position - b.position) > 1e-6
+
+
+def test_a_lit_ribbon_is_alpha_blended_and_a_glowing_one_additive(game):
+    from panda3d.core import ColorBlendAttrib
+
+    from space_flight.fx.ribbon_trail import RibbonStyle, RibbonTrail
+
+    target = SimpleNamespace(position=np.zeros(3), forward=np.array([0.0, 1.0, 0.0]))
+
+    def blend_of(glowing):
+        trail = RibbonTrail(
+            game=game,
+            target=target,
+            color=(1.0, 1.0, 1.0),
+            half_width_m=1.0,
+            opacity=0.5,
+            style=RibbonStyle(duration_s=1.0, glowing=glowing),
+        )
+        attrib = trail.node.getAttrib(ColorBlendAttrib)
+        return attrib.getOperandA(), attrib.getOperandB()
+
+    assert blend_of(True) == (ColorBlendAttrib.OOne, ColorBlendAttrib.OOne)
+    assert blend_of(False) == (
+        ColorBlendAttrib.OIncomingAlpha,
+        ColorBlendAttrib.OOneMinusIncomingAlpha,
+    )

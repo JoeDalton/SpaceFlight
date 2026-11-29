@@ -21,6 +21,8 @@ laser_base_range_m: 1500
 laser_color: red
 laser_fire_rate: 9.1
 cannon_positions: [[-3, 5, -1], [3, 5, -1]]
+# Wingtip vortices when turning hard in the air (body frame: X right, Y forward, Z up)
+wingtip_vortex_positions: [[-5, 0, 0], [5, 0, 0]]
 ordnance_launcher_position: [0, 0, -1]
 laser_sound: sounds/weapons/XWING_BLASTER.wav
 shot_power: 60.0

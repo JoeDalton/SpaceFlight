@@ -164,6 +164,20 @@ class Scene:
         world = getattr(self, "world", None)
         return 0.0 if world is None else world.air_density(position)
 
+    def light_at(self, position: Sequence[float]) -> tuple[np.ndarray, np.ndarray]:
+        """
+        The light at a position, as WorldBuilder lights the ground there
+        (``World.light_at``: through the air, in the world's shadows).
+
+        :param position: A world position
+        :return: (direct, ambient), linear RGB; full white sun and no ambient in
+            a scene without a world
+        """
+        world = getattr(self, "world", None)
+        if world is None:
+            return np.ones(3), np.zeros(3)
+        return world.light_at(position)
+
     def warp_speed_mps(self, position: Sequence[float]) -> float:
         """
         How fast a warping ship goes at a position: in proportion to its

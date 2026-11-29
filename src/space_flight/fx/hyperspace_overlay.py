@@ -37,7 +37,7 @@ from space_flight import (
     WARP_TUNNEL_OPACITY,
 )
 from space_flight.fx import make_fullscreen_quad
-from space_flight.utils import clamp
+from space_flight.utils import smoothstep
 
 if TYPE_CHECKING:
     from panda3d.core import GraphicsOutput, NodePath
@@ -117,12 +117,6 @@ def set_resolution(quads: list[NodePath], win: GraphicsOutput):
     res = LVecBase2f(win.getXSize(), win.getYSize())
     for quad in quads:
         quad.setShaderInput("iResolution", res)
-
-
-def smoothstep(x: float) -> float:
-    """Ease 0..1 with a Hermite curve for a softer-feeling fade."""
-    x = clamp(x, 0.0, 1.0)
-    return x * x * (3.0 - 2.0 * x)
 
 
 class HyperspaceOverlay:

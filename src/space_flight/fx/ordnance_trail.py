@@ -36,7 +36,7 @@ TRAIL_HALF_WIDTH_FACTOR = 1.0
 #: How the width shrinks along the trail: width * (1 - age / duration) ** power
 TRAIL_TAPER_POWER = 1.0
 #: The trail's brightness at the head (times the ordnance colour's alpha)
-TRAIL_ALPHA = 0.8
+TRAIL_OPACITY = 0.8
 #: How the brightness drops along the trail: (1 - age / duration) ** power
 TRAIL_FADE_POWER = 1.5
 #: Cylinder shading: the glow across the ribbon follows the thickness a view
@@ -91,6 +91,6 @@ class OrdnanceTrail(RibbonTrail):
             target=ordnance,
             color=color[:3],
             half_width_m=half_width_m * TRAIL_HALF_WIDTH_FACTOR,
-            brightness=TRAIL_ALPHA * float(color[3]),
+            opacity=TRAIL_OPACITY * float(color[3]),
             style=TRAIL_STYLE,
         )

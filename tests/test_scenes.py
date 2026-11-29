@@ -26,3 +26,19 @@ def test_releasing_the_split_cameras_removes_them_once():
 
     depth.destroy.assert_called_once_with()
     assert scene.depth is None
+
+
+def test_a_scene_without_a_world_is_lit_by_the_bare_sun():
+    direct, ambient = Scene(game=None).light_at([0.0, 0.0, 0.0])
+
+    assert list(direct) == [1.0, 1.0, 1.0]
+    assert list(ambient) == [0.0, 0.0, 0.0]
+
+
+def test_a_scene_lights_a_position_through_its_world():
+    scene = Scene(game=None)
+    scene.world = MagicMock()
+    scene.world.light_at.return_value = ("direct", "ambient")
+
+    assert scene.light_at([1.0, 2.0, 3.0]) == ("direct", "ambient")
+    scene.world.light_at.assert_called_once_with([1.0, 2.0, 3.0])

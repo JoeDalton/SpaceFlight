@@ -121,6 +121,15 @@ def clamp(value: float, minimum: float, maximum: float) -> float:
     return min(max(value, minimum), maximum)
 
 
+def smoothstep(x: float) -> float:
+    """
+    :return: The Hermite ease of x clamped to [0, 1]: 0 at 0, 1 at 1, flat at both
+        ends (GLSL's smoothstep(0, 1, x))
+    """
+    x = clamp(x, 0.0, 1.0)
+    return x * x * (3.0 - 2.0 * x)
+
+
 def project_on_plane(vector: np.ndarray, normal: np.ndarray) -> np.ndarray:
     """
     :param vector: A vector

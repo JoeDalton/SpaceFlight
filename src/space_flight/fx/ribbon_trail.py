@@ -89,6 +89,10 @@ class RibbonStyle:
     core_fade_power: float = 3.0
     #: Draw order in the "fixed" bin (the orbs', the lasers')
     bin_order: int = 20
+    #: Whether it glows: unlit and additive (fire, a hot core allowed), else
+    #: lit (its colour times the light given to :meth:`RibbonTrail.set_light`)
+    #: and alpha-blended, the ribbon's alpha being its opacity
+    glowing: bool = True
 
     @property
     def max_points(self) -> int:
@@ -133,7 +137,7 @@ class RibbonTrail:
         target,
         color: tuple[float, float, float],
         half_width_m: float,
-        brightness: float,
+        opacity: float,
         style: RibbonStyle,
     ):
         """
@@ -142,7 +146,8 @@ class RibbonTrail:
             ``forward`` (the trail's direction until the target has moved)
         :param color: RGB of the ribbon
         :param half_width_m: The ribbon's half-width at the head
-        :param brightness: The ribbon's brightness at the head, for an emission of 1
+        :param opacity: The ribbon's opacity at the head, for an emission of 1 (for
+            a glowing ribbon, its brightness)
         :param style: How it looks and lasts
         """
         self.game = game
@@ -150,9 +155,11 @@ class RibbonTrail:
         self.style = style
         self.id = uuid.uuid4()
         self.half_width_m = half_width_m
-        self.brightness = brightness
-        #: Factor on the brightness of the points recorded from now on
+        self.opacity = opacity
+        #: Factor on the opacity of the points recorded from now on
         self.emission = 1.0
+        #: The light a lit ribbon takes (see :meth:`set_light`)
+        self.light = (1.0, 1.0, 1.0)
         self.points: deque[TrailPoint] = deque()
         self.last_sample_s = -math.inf
         self.head = np.array(target.position, dtype=float)
@@ -182,7 +189,9 @@ class RibbonTrail:
         node.setShader(load_glsl_shader("ordnance_trail.vert", "ordnance_trail.frag"))
         node.setShaderInputs(
             uColor=Vec3(*color[:3]),
-            uBrightness=self.brightness,
+            uOpacity=self.opacity,
+            uGlowing=1.0 if style.glowing else 0.0,
+            uLight=Vec3(*self.light),
             uCylinderPower=style.cylinder_power,
             uCoreStart=style.core_start,
             uCoreWhiteMix=style.core_white_mix,
@@ -194,10 +203,13 @@ class RibbonTrail:
         scene = getattr(game, "scene", None)
         if scene is not None:
             scene.track_translucent(node)
+        if style.glowing:
+            source, destination = ColorBlendAttrib.OOne, ColorBlendAttrib.OOne
+        else:
+            source = ColorBlendAttrib.OIncomingAlpha
+            destination = ColorBlendAttrib.OOneMinusIncomingAlpha
         node.setAttrib(
-            ColorBlendAttrib.make(
-                ColorBlendAttrib.MAdd, ColorBlendAttrib.OOne, ColorBlendAttrib.OOne
-            )
+            ColorBlendAttrib.make(ColorBlendAttrib.MAdd, source, destination)
         )
         node.setAttrib(CullFaceAttrib.make(CullFaceAttrib.MCullNone))
         node.setLightOff()
@@ -210,6 +222,14 @@ class RibbonTrail:
         self.node = node
 
         self.game.method_lists[self.id] = [self.update]
+
+    def set_light(self, light: tuple[float, float, float]) -> None:
+        """
+        :param light: The light a lit (not glowing) ribbon takes, linear RGB: its
+            colour is multiplied by it
+        """
+        self.light = tuple(float(c) for c in light)
+        self.node.setShaderInput("uLight", Vec3(*self.light))
 
     def detach(self) -> None:
         """
@@ -269,7 +289,7 @@ class RibbonTrail:
         # at the head, or fell back on an arbitrary one, would twist the ribbon.
         ahead = positions + self._tangents(positions)
         half_widths = self.half_width_m * life_left**style.taper_power
-        alphas = self.brightness * emissions * life_left**style.fade_power
+        alphas = self.opacity * emissions * life_left**style.fade_power
 
         out = np.zeros((max_points * 2, _FLOATS_PER_VERTEX), dtype=np.float32)
         count = min(len(points), max_points)
