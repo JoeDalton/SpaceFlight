@@ -33,6 +33,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import dataclasses
 import math
 from types import SimpleNamespace
 
@@ -52,6 +53,8 @@ from panda3d.core import (
     TransparencyAttrib,
     Vec3,
 )
+from world_builder.world import SunLook, World
+from world_builder.world_file import parse_world
 
 from space_flight.actors.model_configuration import load_ship_configuration
 from space_flight.actors.ship_model import ShipModel
@@ -63,6 +66,7 @@ from space_flight.fx.wingtip_vortex import (
 from space_flight.game.render_origin import RenderOrigin
 from space_flight.global_architecture.asset_manager import AssetManager
 from space_flight.global_architecture.graphics_settings import GraphicsSettings
+from space_flight.scenes.scenes import Scene, SceneSolarSystem
 from space_flight.weapons.laser_cannon import (
     GLOW_TINTS,
     LASER_SPEED_MPS,
@@ -90,6 +94,13 @@ AXES = (
 #: (direct sun, ambient sky): the vortices' trails take it
 SUN_LIGHT = (2.6, 2.55, 2.4)
 SKY_LIGHT = (0.45, 0.45, 0.5)
+#: The WorldBuilder world the ships are shown in (see build_world): the game's
+#: home planet's air, its sky and a sun, nothing else. The ship floats this high
+#: above the ground, the sun this far above the horizon
+WORLD_FILE = SceneSolarSystem.WORLD_PATH
+WORLD_BODY = SceneSolarSystem.PLANET
+WORLD_ALTITUDE_M = 3000.0
+WORLD_SUN_DIRECTION = (0.5, -0.4, 0.75)
 #: The vortex generator: the ship flies a banked circle, from the origin and
 #: heading +Y, turning right. The defaults of its fields: the angle of attack
 #: and the air density the vortices emit by, the speed and the circle's radius
@@ -118,6 +129,8 @@ class ViewerScene:
 
     def __init__(self):
         self.density = DEFAULT_AIR_DENSITY
+        #: WorldBuilder's world, when the ships are lit by it (see build_world)
+        self.world: World | None = None
 
     def air_density(self, position) -> float:
         return self.density
@@ -126,7 +139,13 @@ class ViewerScene:
         return np.array(SUN_LIGHT), np.array(SKY_LIGHT)
 
     def track_model(self, node) -> None:
-        pass
+        """Light the model as the game does (see Scene.track_model)."""
+        if self.world is not None:
+            self.world.track_light(
+                node,
+                cast=Scene.MODELS_CAST_SHADOWS,
+                shader=Scene.MODELS_USE_WORLD_SHADER,
+            )
 
     def track_translucent(self, node) -> None:
         pass
@@ -277,6 +296,7 @@ class ShipViewer(ShowBase):
         second_is_cockpit: bool = False,
         second_offset_m: tuple[float, float, float] = DEFAULT_SECOND_OFFSET_M,
         alternate_model_orientation: bool | None = None,
+        use_world: bool = True,
     ):
         """
         :param ship_type: The ship's name, e.g. "x-wing"
@@ -289,6 +309,8 @@ class ShipViewer(ShowBase):
         :param alternate_model_orientation: The graphics setting of the same name
             (the models' tilt, see gltf_model_tilt_quaternion), or None to use
             the user's, as in game
+        :param use_world: Light the ships with WorldBuilder's model shader, in
+            the game's atmosphere and sun (build_world), not Panda3D's lights
         """
         ShowBase.__init__(self)
         self.setBackgroundColor(*BACKGROUND_COLOR)
@@ -312,7 +334,10 @@ class ShipViewer(ShowBase):
             method_lists={},
             scene=self.scene,
         )
-        self._add_lights()
+        if use_world:
+            self.scene.world = self._build_world()
+        else:
+            self._add_lights()
 
         self.ship_conf = load_ship_configuration(ship_type)
         self.wingtips = load_wingtip_positions(self.ship_conf)
@@ -379,6 +404,37 @@ class ShipViewer(ShowBase):
         self._frame_ship()
         self._build_trihedron()
         self.taskMgr.add(self._update, "viewer-update", sort=10)
+
+    def _build_world(self) -> World:
+        """
+        The simplest WorldBuilder world that shades the ships as in game: the
+        game's home planet with its air and sky and a sun, and no clouds, no
+        sea; its ground is hidden. The planet's centre is below the ship so
+        that it floats WORLD_ALTITUDE_M above the ground, up being +Z.
+
+        :return: The world, updated every frame (see _update)
+        """
+        spec = parse_world(WORLD_FILE)
+        planet = next(body for body in spec.bodies if body.name == WORLD_BODY)
+        planet = dataclasses.replace(
+            planet,
+            clouds=None,
+            ocean=None,
+            position=(0.0, 0.0, -(planet.spec.radius + WORLD_ALTITUDE_M)),
+        )
+        world = World(
+            self,
+            [planet],
+            sun=SunLook(direction=WORLD_SUN_DIRECTION),
+            sky=spec.sky,
+            settings=self.graphics_settings.world_settings(),
+            light_scale=SceneSolarSystem.LIGHT_SCALE,
+            clock=ClockObject.getGlobalClock().getFrameTime,
+            backend="thread",
+            collision_mask=None,
+        )
+        world.bodies[0].terrain.root.hide()
+        return world
 
     def _add_lights(self) -> None:
         ambient = AmbientLight("ambient")
@@ -541,6 +597,8 @@ class ShipViewer(ShowBase):
         Every frame: fly the ship, run the generators and the effects' own tasks.
         """
         now_s = self.game.game_time.get_current_time()
+        if self.scene.world is not None:
+            self.scene.world.update((0.0, 0.0, 0.0))
         if self.vortex_fx is not None:
             self.scene.density = self.values["density"]
             self.flyer.angle_of_attack_deg = self.values["aoa"]
@@ -661,6 +719,13 @@ def main() -> None:
         help="Override the graphics setting of that name (the models' tilt); "
         "by default the game's, from the user's graphics.yaml",
     )
+    parser.add_argument(
+        "--world",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Light the ships with WorldBuilder's model shader in the game's "
+        "atmosphere and sun (default), or with plain Panda3D lights (--no-world)",
+    )
     parser.add_argument("--radius", type=float, default=DEFAULT_RADIUS_M)
     parser.add_argument(
         "--position",
@@ -679,6 +744,7 @@ def main() -> None:
         second_is_cockpit=args.second_cockpit,
         second_offset_m=tuple(args.offset),
         alternate_model_orientation=args.alternate_model_orientation,
+        use_world=args.world,
     ).run()
 
 
