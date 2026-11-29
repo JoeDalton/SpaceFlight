@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+### Fixed
+
+- Ship orientation breaking when there is a spike in frame cost #191
 
 
 ## [0.7.0] - 2026-11-28

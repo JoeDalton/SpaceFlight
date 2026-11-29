@@ -227,7 +227,9 @@ array (`FlightState` allocates `max_state_size=5000`) and gets back the index
 to read its result from after `step()`. This avoids per-actor allocation and
 lets one call advance the whole simulation. `step()` is a 2nd-order
 Adams-Bashforth integrator (forward Euler on the very first step, when there
-is no previous time step), computed in place on the claimed `[:next_idx]`
+is no previous time step, and whenever the step is more than 10 times longer or
+shorter than the previous one: AB2 extrapolates with `dt / dt_previous`, which
+diverges after a long frame such as a stall or a load), computed in place on the claimed `[:next_idx]`
 slice only; it then releases the whole buffer, since which actors exist can
 change from frame to frame. `first_order_euler_step` is a separate one-off
 integrator for low-precision motion (e.g. the player's camera head bob) that

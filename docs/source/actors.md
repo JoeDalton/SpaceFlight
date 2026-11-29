@@ -41,7 +41,11 @@ size up a target. It carries no physics or rendering of its own.
 flight model. Its 10-variable state (position, orientation quaternion,
 linear speed) is integrated by the game's central integrator; rotation rates
 are directly-commanded inputs (player or AI), low-pass filtered to emulate
-actuator delay. Two flight models are supported (`FLIGHT_MODEL`): `"space"`
+actuator delay. The integrated quaternion drifts off unit norm (badly after a
+long time step), so `move_ship_physics` renormalizes it each frame: the physics
+body axes are built from the raw quaternion while Panda3D normalizes the one it
+renders, so a non-unit one would misalign the cockpit and camera from the
+ship's forward axis. Two flight models are supported (`FLIGHT_MODEL`): `"space"`
 (thrust only) and `"airplane"` (thrust, lift from angle of attack/side-slip,
 and drag — viscous/wave plus lift-induced, the latter quadratic in the
 (clipped) lift force).
