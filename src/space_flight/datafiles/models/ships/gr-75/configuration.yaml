@@ -74,3 +74,16 @@ sub_systems:
     health: 20000.0
     regen_rate: 25.0
     color: [0.4, 0.8, 1.0, 0.15]
+
+# How the 3D models sit on the ship's node (see actors/ship_model.py), per model:
+#   offset: position on the node, body frame (X right, Y forward, Z up), metres
+#   orientation: quaternion (w, x, y, z) on the node
+#   scale: the model's scale (absent: the model's own)
+#   tilt: whether the orientation is composed with the glTF tilt (default true,
+#     see gltf_model_tilt_quaternion)
+model_placement:
+  exterior:
+    offset: [0.0, 0.0, 0.0]
+    orientation: [0.0, 0.0, 0.0, 1.0]  # half a turn about Z
+    scale: 1.0
+    tilt: false

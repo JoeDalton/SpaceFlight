@@ -16,7 +16,7 @@ from panda3d.core import CollisionBox, NodePath
 
 from space_flight.actors.major_ship.hangar import HANGAR_ACTOR_SLOT_RESERVE, Hangar
 from space_flight.actors.major_ship.sub_system import SubSystem
-from space_flight.actors.ship import load_ship_configuration
+from space_flight.actors.model_configuration import load_ship_configuration
 from space_flight.ai.formation import Formation
 from space_flight.game.render_origin import RenderOrigin
 from space_flight.utils import rotation_matrix_coefficients

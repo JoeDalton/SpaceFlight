@@ -13,7 +13,7 @@ from unittest.mock import MagicMock
 import numpy as np
 import pytest
 
-from space_flight.actors.ship_model import ShipModel
+from space_flight.actors.ship_model import ModelPlacement, ShipModel
 
 
 @pytest.fixture
@@ -207,3 +207,65 @@ def test_ship_model_clean_calls_remove_node_on_model(mock_game):
     ship_model.clean()
 
     internal_model.removeNode.assert_called_once()
+
+
+# ---------------------------
+# Placement, from the ship's configuration
+# ---------------------------
+
+
+def test_the_placement_is_read_from_the_configuration():
+    conf = {
+        "model_placement": {
+            "exterior": {
+                "offset": [1.0, 2.0, 3.0],
+                "orientation": [0.0, 0.0, 1.0, 0.0],
+                "scale": 0.5,
+                "tilt": False,
+            }
+        }
+    }
+
+    placement = ModelPlacement.from_conf(conf, "x-wing", is_cockpit=False)
+
+    assert placement.offset == (1.0, 2.0, 3.0)
+    assert placement.orientation == np.quaternion(0.0, 0.0, 1.0, 0.0)
+    assert placement.scale == 0.5
+    assert placement.tilt is False
+
+
+def test_the_placement_defaults_to_the_models_own_scale_and_the_tilt():
+    conf = {"model_placement": {"cockpit": {"offset": [0.0, 1.0, 0.0]}}}
+
+    placement = ModelPlacement.from_conf(conf, "x-wing", is_cockpit=True)
+
+    assert placement.scale is None
+    assert placement.tilt is True
+    assert placement.orientation == np.quaternion(1.0, 0.0, 0.0, 0.0)
+
+
+@pytest.mark.parametrize("conf", [{}, {"model_placement": {"exterior": {}}}])
+def test_a_configuration_that_does_not_place_the_model_is_refused(conf):
+    with pytest.raises(ValueError, match="model_placement.cockpit"):
+        ModelPlacement.from_conf(conf, "x-wing", is_cockpit=True)
+
+
+def test_ship_model_places_itself_by_the_given_configuration(mock_game):
+    conf = {
+        "model_placement": {
+            "exterior": {"offset": [4.0, 5.0, 6.0], "scale": 2.0, "tilt": False}
+        }
+    }
+
+    model = ShipModel(
+        game=mock_game,
+        parent_node=MagicMock(),
+        ship_type="x-wing",
+        is_cockpit=False,
+        conf=conf,
+    )
+
+    np.testing.assert_array_equal(model.offset, [4.0, 5.0, 6.0])
+    model.model.setScale.assert_called_with(2.0)
+    # No tilt: the orientation is the configured one
+    assert model.orientation == np.quaternion(1.0, 0.0, 0.0, 0.0)

@@ -5,7 +5,6 @@ import math
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
-import yaml
 from panda3d.core import AudioSound, NodePath, Quat, Vec3
 
 from space_flight import (
@@ -19,6 +18,7 @@ from space_flight import (
     WARP_RELAX_MIN_FRAMES,
     WARP_RELAX_TIME_S,
 )
+from space_flight.actors.model_configuration import load_ship_configuration
 from space_flight.actors.pawn import Pawn
 from space_flight.actors.ship_model import ShipModel
 from space_flight.fx.damage_fx import DamageFX
@@ -123,31 +123,6 @@ def turn_rate_scale(throttle: float) -> float:
     return TURN_RATE_FULL_THRUST_FRACTION + boost_ratio * (
         TURN_RATE_BOOST_MAX_FRACTION - TURN_RATE_FULL_THRUST_FRACTION
     )
-
-
-def load_model_configuration(kind: str, name: str) -> dict:
-    """
-    Load a model's configuration file, datafiles/models/<kind>/<name>/
-    configuration.yaml.
-
-    :param kind: The kind of model, i.e. its models subdirectory ("ships",
-        "turrets", "tractor_beams")
-    :param name: The model's name, i.e. its configuration directory name
-    :return: The configuration dictionary
-    """
-    filepath = DATAFILES_PATH / f"models/{kind}/{name}/configuration.yaml"
-    with open(filepath, "r") as f:
-        return yaml.safe_load(f)
-
-
-def load_ship_configuration(ship_type: str) -> dict:
-    """
-    Load a ship type's configuration file.
-
-    :param ship_type: The ship type, i.e. its configuration directory name
-    :return: The configuration dictionary
-    """
-    return load_model_configuration("ships", ship_type)
 
 
 class Ship(Pawn):
@@ -429,6 +404,7 @@ class Ship(Pawn):
             parent_node=self.node,
             ship_type=ship_type,
             is_cockpit=is_cockpit,
+            conf=self.conf,
         )
 
     def _turn_rate_scale(self, throttle: float) -> float:
