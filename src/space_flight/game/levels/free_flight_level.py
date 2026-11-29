@@ -36,7 +36,7 @@ def build_free_flight_upfront(game: FlightState):
     build_upfront(
         game,
         scene_name="solar_system",
-        player_ship_type="a-wing",
+        player_ship_type="nubian_n1",
         player_position=PLAYER_POSITION,
         player_orientation=PLAYER_ORIENTATION,
     )

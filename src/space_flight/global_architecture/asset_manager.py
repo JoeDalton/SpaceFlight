@@ -28,6 +28,8 @@ TIE_COCKPIT_MODEL = _SHIPS_PATH / "tie_common/cockpit/scene.gltf"
 #: (ship type, is_cockpit) -> the glTF file of its model. Where the model sits on
 #: the ship is in the ship's configuration (``model_placement``).
 SHIP_MODELS: dict[tuple[str, bool], Path] = {
+    ("nubian_n1", True): _SHIPS_PATH / "nubian_n1/cockpit/scene.gltf",
+    ("nubian_n1", False): _SHIPS_PATH / "nubian_n1/cockpit/scene.gltf",  # Same model
     ("a-wing", True): _SHIPS_PATH / "a-wing/cockpit/scene.gltf",
     ("a-wing", False): _SHIPS_PATH / "a-wing/exterior/scene.gltf",
     ("tie-interceptor", True): TIE_COCKPIT_MODEL,

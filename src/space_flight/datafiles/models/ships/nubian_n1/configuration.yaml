@@ -1,0 +1,72 @@
+# X-wing
+mass_kg: 130
+inputs_filter_time_s: 0.3
+max_thrust_n: 20000
+brake_factor_nspm: 70
+max_pitch_rate_degps: 65
+max_yaw_rate_degps: 35
+max_roll_rate_degps: 155
+drag_coefficient: 0.1
+lift_coefficient_slope_pdeg: 0.1
+lateral_lift_coefficient_slope_pdeg: 0.05
+reference_surface_m2: 8
+lift_inefficiency: 0.0005  # = 1/(pi * AR * e)
+
+health: 800.0
+shield: 800.0
+shield_regen_rate: 5.0
+hit_box_radius_m: 6.0
+
+laser_base_range_m: 1500
+laser_color: green
+laser_fire_rate: 7.5
+cannon_positions: [[-0.55, 14, -0.5], [0.55, 14, -0.5]]
+# Wingtip vortices when turning hard in the air (body frame: X right, Y forward, Z up)
+wingtip_vortex_positions: [[-5.4, -2, -1.2], [5.4, -2, -1.2]]
+ordnance_launcher_position: [0, 0, -1]
+laser_sound: sounds/weapons/XWING_BLASTER.wav
+shot_power: 60.0
+
+# Engine and laser gauges, in energy units (the scale of damage, which ion hits
+# drain them by). Rates are per second, the regen rates at full plant power.
+energy:
+  engine_capacity: 400.0
+  laser_capacity: 300.0
+  engine_regen_rate: 45.0
+  laser_regen_rate: 45.0
+  boost_drain_rate: 48.0
+  hard_maneuver_drain_rate: 35.0
+  laser_shot_cost: 8.0
+
+# Default weapons (see space_flight.weapons.loadout): the cannons' damage type
+# (physical or ion) and the ordnance stocks, in secondary cycling order
+loadout:
+  lasers: physical
+  ordnance:
+    ion_torpedo: 4
+    ion_missile: 10
+    flare: 10
+
+explosion_scale: 6.0
+death_spin_duration_s: 2.5
+death_max_tumble_rate_degps: 400.0
+cockpit_spark_emitters: models/ships/x-wing/cockpit/spark_emitters.yaml
+
+exterior_engine_sound: sounds/engines/x-wing/xw_ext_med.ogg
+interior_engine_sound: sounds/engines/x-wing/xw_int_med.ogg
+
+# How the 3D models sit on the ship's node (see actors/ship_model.py), per model:
+#   offset: position on the node, body frame (X right, Y forward, Z up), metres
+#   orientation: quaternion (w, x, y, z) on the node
+#   scale: the model's scale (absent: the model's own)
+#   tilt: whether the orientation is composed with the glTF tilt (default true,
+#     see gltf_model_tilt_quaternion)
+model_placement:
+  cockpit:
+    offset: [0.0, -2.2, -2.4]
+    orientation: [0.0, 0.0, 1.0, 0.0]  # half a turn about Y
+    scale: 1.2
+  exterior:
+    offset: [0.0, -2.2, -2.4]
+    orientation: [0.0, 0.0, 1.0, 0.0]  # half a turn about Y
+    scale: 1.2

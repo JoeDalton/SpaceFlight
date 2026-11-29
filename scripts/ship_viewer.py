@@ -37,7 +37,7 @@ import math
 from types import SimpleNamespace
 
 import numpy as np
-from direct.gui.DirectGui import DGG, DirectCheckButton, DirectEntry
+from direct.gui.DirectGui import DGG, DirectButton, DirectCheckButton, DirectEntry
 from direct.gui.OnscreenText import OnscreenText
 from direct.showbase.ShowBase import ShowBase
 from panda3d.core import (
@@ -375,6 +375,7 @@ class ShipViewer(ShowBase):
             )
         self.apply_fields()
         self._add_toggles()
+        self._add_camera_button()
         self._frame_ship()
         self._build_trihedron()
         self.taskMgr.add(self._update, "viewer-update", sort=10)
@@ -473,6 +474,42 @@ class ShipViewer(ShowBase):
                 frameColor=(0.2, 0.2, 0.25, 1),
                 boxPlacement="left",
             )
+
+    def _add_camera_button(self) -> None:
+        """
+        A button that puts the camera at the world's origin (the ship's), above
+        the generators' ones.
+        """
+        DirectButton(
+            parent=self.a2dBottomLeft,
+            text="Camera to 0,0,0",
+            text_fg=(1, 1, 1, 1),
+            pos=(0.3, 0, 0.3),
+            scale=0.05,
+            command=self._camera_to_origin,
+            # A raised, padded frame that darkens when pressed and lightens under
+            # the mouse: (normal, pressed, rollover, disabled)
+            relief=DGG.RAISED,
+            borderWidth=(0.12, 0.12),
+            pad=(0.6, 0.35),
+            frameColor=(
+                (0.28, 0.3, 0.38, 1),
+                (0.15, 0.16, 0.22, 1),
+                (0.38, 0.4, 0.5, 1),
+                (0.2, 0.2, 0.2, 1),
+            ),
+        )
+
+    def _camera_to_origin(self) -> None:
+        """
+        Put the camera at the origin, looking along +Y (the ship's forward, Z up).
+        Dragging the mouse then turns it about there.
+        """
+        trackball = self.trackball.node()
+        trackball.setPos(0, 0, 0)
+        trackball.setHpr(0, 0, 0)
+        # Turn about the camera itself, not about the ship's centre
+        trackball.setOrigin(Vec3(0, 0, 0))
 
     def _toggle_vortices(self, on: bool) -> None:
         """
