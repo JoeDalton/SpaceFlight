@@ -7,9 +7,11 @@ import numpy as np
 import quaternion  # noqa: F401 - registers np.quaternion; needed before any use below
 from panda3d.core import NodePath, Quat
 
-from space_flight import DATAFILES_PATH
 from space_flight.actors.model_configuration import load_ship_configuration
-from space_flight.global_architecture.asset_manager import gltf_model_tilt_quaternion
+from space_flight.global_architecture.asset_manager import (
+    SHIP_MODELS,
+    gltf_model_tilt_quaternion,
+)
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -60,37 +62,12 @@ class ModelPlacement:
         )
 
 
-_TIE_COCKPIT = "ships/tie_common/cockpit/scene.gltf"
-
-#: (ship type, is_cockpit) -> the glTF file of its model, relative to
-#: datafiles/models. Where it sits on the ship is in the ship's configuration
-#: (``model_placement``).
-_MODELS = {
-    ("a-wing", True): "ships/a-wing/cockpit/scene.gltf",
-    ("a-wing", False): "ships/a-wing/exterior/scene.gltf",
-    ("tie-interceptor", True): _TIE_COCKPIT,
-    ("tie-interceptor", False): "ships/tie-interceptor/exterior/scene.gltf",
-    ("tie-bomber", True): _TIE_COCKPIT,
-    ("tie-bomber", False): "ships/tie-bomber/exterior/scene.gltf",
-    ("y-wing", True): "ships/y-wing/cockpit/scene.gltf",
-    ("y-wing", False): "ships/y-wing/exterior/scene.gltf",
-    ("x-wing", True): "ships/x-wing/cockpit/scene.gltf",
-    ("x-wing", False): "ships/x-wing/exterior/scene.gltf",
-    ("tie-fighter", True): _TIE_COCKPIT,
-    ("tie-fighter", False): "ships/tie-fighter/exterior/scene.gltf",
-    ("gr-75", False): "ships/gr-75/exterior/scene.gltf",
-    ("cr-90", False): "ships/cr-90/exterior/scene.gltf",
-    ("isd", False): "ships/isd/exterior/scene.gltf",
-}
-
-
 def exterior_model_path(ship_type: str) -> Path | None:
     """
     :param ship_type: A ship model's name (e.g. "x-wing")
     :return: The file of its exterior model (what bots fly), None if unknown
     """
-    path = _MODELS.get((ship_type, False))
-    return None if path is None else DATAFILES_PATH / "models" / path
+    return SHIP_MODELS.get((ship_type, False))
 
 
 class AnchoredModel:
@@ -155,7 +132,7 @@ class ShipModel(AnchoredModel):
         """
         self.game = game
         self.ship_type = ship_type
-        path = _MODELS.get((ship_type, is_cockpit))
+        path = SHIP_MODELS.get((ship_type, is_cockpit))
         if path is None:
             raise NotImplementedError(f"{ship_type=} {is_cockpit=}")
         if conf is None:
@@ -164,7 +141,7 @@ class ShipModel(AnchoredModel):
         # Instantiate already-loaded models to a new node
         self.model = self.game.root_node.attachNewNode("ship_model_instance")
         self.game.app.asset_manager.instantiate_3d_model_to_node(
-            path=DATAFILES_PATH / "models" / path, parent_node=self.model
+            path=path, parent_node=self.model
         )
         self.offset = np.array(placement.offset)
         self.orientation = placement.orientation
