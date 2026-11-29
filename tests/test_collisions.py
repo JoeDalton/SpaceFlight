@@ -543,6 +543,37 @@ def make_terrain_hit(terrain) -> MagicMock:
     return entry
 
 
+def test_terrain_hit_sound_is_played_at_the_impact_point():
+    """
+    The terrain impact sound is placed at the surface point of the contact, not
+    at its collider's parent node (whose origin can be anywhere on a body).
+    """
+    system = make_collision_system_without_init()
+    entry = make_terrain_hit(SimpleNamespace(material="rock"))
+
+    system.munition_into_terrain(entry)
+
+    kwargs = system.game.app.sfx.distant_impact_hit.call_args.kwargs
+    assert kwargs["impact_type"] == "terrain"
+    assert tuple(kwargs["hit_pos"]) == (10.0, 20.0, 0.0)
+
+
+def test_terrain_hit_sound_falls_back_to_the_munition_position():
+    system = make_collision_system_without_init()
+    munition = MagicMock(speed=np.array([0.0, 100.0, -50.0]))
+    munition.impact_position.return_value = Vec3(1.0, 2.0, 3.0)
+    entry = MagicMock()
+    entry.from_node_path.python_tags = {"owner": munition}
+    entry.into_node_path.python_tags = {"owner": SimpleNamespace(material="rock")}
+    entry.hasSurfaceNormal.return_value = False
+    entry.hasSurfacePoint.return_value = False
+
+    system.munition_into_terrain(entry)
+
+    kwargs = system.game.app.sfx.distant_impact_hit.call_args.kwargs
+    assert kwargs["hit_pos"] == Vec3(1.0, 2.0, 3.0)
+
+
 @pytest.mark.parametrize(
     "material,preset",
     [

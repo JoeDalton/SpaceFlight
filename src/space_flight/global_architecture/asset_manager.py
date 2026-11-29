@@ -85,11 +85,11 @@ COMMON_ASSETS_TO_LOAD: dict[Path, dict[str, Any]] = {
         "pattern": "*.ogg",
     },
     DATAFILES_PATH / "sounds/impacts/laser_distant_on_target": {
-        "type": "sound",
+        "type": "3d_sound",
         "pattern": "*.wav",
     },
     DATAFILES_PATH / "sounds/impacts/laser_distant_on_rock": {
-        "type": "sound",
+        "type": "3d_sound",
         "pattern": "*.wav",
     },
     DATAFILES_PATH / "sounds/weapons/TIE_BLASTER.wav": {"type": "3d_sound"},

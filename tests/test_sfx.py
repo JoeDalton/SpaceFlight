@@ -17,6 +17,7 @@ from direct.task.TaskManagerGlobal import taskMgr
 from panda3d.core import LPoint3f, LVector3f, NodePath
 
 from space_flight.fx import sfx as sfx_mod
+from space_flight.fx.impact_gain import MAX_DISTANCE_M, REFERENCE_DISTANCE_M
 from space_flight.fx.sfx import SFX, PhysicsAudio3DManager
 
 
@@ -156,22 +157,36 @@ def test_cannon_fire_gives_the_shot_the_firing_actors_velocity():
     sfx.audio3d.set_sound_velocity_source.assert_called_once_with(sound, shooter)
 
 
-def test_distant_impact_hit_uses_the_player_volume_for_the_players_own_shot():
-    sfx = _make_sfx()
-    sfx.distant_target_hit_sound_pool = MagicMock()
+def _distant_impact(sfx, impact_type, hit_pos, player_pos=(0.0, 0.0, 0.0), **kwargs):
+    """
+    :return: The sound drawn from the impact type's pool, after an impact
+    """
+    pool = MagicMock()
     sound = MagicMock()
-    sfx.distant_target_hit_sound_pool.get_sound.return_value = sound
-
+    pool.get_sound.return_value = sound
+    if impact_type == "target":
+        sfx.distant_target_hit_sound_pool = pool
+    else:
+        sfx.terrain_hit_sound_pool = pool
+    render = NodePath("render")
+    sfx.app = MagicMock(render=render, camera=render.attachNewNode("camera"))
+    sfx.audio3d.root = render
     sfx.distant_impact_hit(
         game=MagicMock(headless=False),
-        player_ship_pos=np.zeros(3),
-        hit_pos=np.array([500.0, 0.0, 0.0]),  # SOUND_VOLUME_REFERENCE_DISTANCE_M
-        impact_type="target",
-        is_player=True,
+        player_ship_pos=np.array(player_pos),
+        hit_pos=np.array(hit_pos, dtype=float),
+        impact_type=impact_type,
+        **kwargs,
     )
+    return sound
 
-    # At the reference distance, (ref / distance) ** 2 == 1, so only the
-    # target/player multipliers remain.
+
+def test_distant_impact_hit_uses_the_player_volume_for_the_players_own_shot():
+    sfx = _make_sfx()
+
+    # Within the reference distance the gain is 1: only the multipliers remain
+    sound = _distant_impact(sfx, "target", [10.0, 0.0, 0.0], is_player=True)
+
     sound.setVolume.assert_called_once_with(
         sfx_mod.TARGET_HIT_SOUND_MULTIPLIER * sfx_mod.PLAYER_DISTANT_IMPACT_VOLUME
     )
@@ -179,17 +194,8 @@ def test_distant_impact_hit_uses_the_player_volume_for_the_players_own_shot():
 
 def test_distant_impact_hit_uses_the_npc_volume_for_an_npcs_shot():
     sfx = _make_sfx()
-    sfx.terrain_hit_sound_pool = MagicMock()
-    sound = MagicMock()
-    sfx.terrain_hit_sound_pool.get_sound.return_value = sound
 
-    sfx.distant_impact_hit(
-        game=MagicMock(headless=False),
-        player_ship_pos=np.zeros(3),
-        hit_pos=np.array([500.0, 0.0, 0.0]),
-        impact_type="terrain",
-        is_player=False,
-    )
+    sound = _distant_impact(sfx, "terrain", [10.0, 0.0, 0.0], is_player=False)
 
     sound.setVolume.assert_called_once_with(
         sfx_mod.TERRAIN_HIT_SOUND_MULTIPLIER * sfx_mod.NPC_DISTANT_IMPACT_VOLUME
@@ -198,17 +204,118 @@ def test_distant_impact_hit_uses_the_npc_volume_for_an_npcs_shot():
 
 def test_distant_impact_hit_defaults_to_the_npc_volume():
     sfx = _make_sfx()
-    sfx.distant_target_hit_sound_pool = MagicMock()
-    sound = MagicMock()
-    sfx.distant_target_hit_sound_pool.get_sound.return_value = sound
 
-    sfx.distant_impact_hit(
-        game=MagicMock(headless=False),
-        player_ship_pos=np.zeros(3),
-        hit_pos=np.array([500.0, 0.0, 0.0]),
-        impact_type="target",
-    )
+    sound = _distant_impact(sfx, "target", [10.0, 0.0, 0.0])
 
     sound.setVolume.assert_called_once_with(
         sfx_mod.TARGET_HIT_SOUND_MULTIPLIER * sfx_mod.NPC_DISTANT_IMPACT_VOLUME
     )
+
+
+def test_distant_impact_hit_leaves_the_physical_attenuation_to_openal():
+    """
+    Without boost, the volume does not change with the distance before the
+    fade: OpenAL attenuates the sound, placed at its emission point.
+    """
+    sfx = _make_sfx()
+
+    near = _distant_impact(sfx, "terrain", [REFERENCE_DISTANCE_M / 2, 0, 0])
+    far = _distant_impact(sfx, "terrain", [0, 4 * REFERENCE_DISTANCE_M, 0])
+
+    assert far.setVolume.call_args.args[0] == pytest.approx(
+        near.setVolume.call_args.args[0]
+    )
+
+
+def test_distant_impact_hit_fades_out_before_the_maximum_distance():
+    sfx = _make_sfx()
+
+    near = _distant_impact(sfx, "terrain", [10.0, 0, 0])
+    fading = _distant_impact(sfx, "terrain", [0, 0.9 * MAX_DISTANCE_M, 0])
+
+    assert 0 < fading.setVolume.call_args.args[0] < near.setVolume.call_args.args[0]
+
+
+def test_distant_impact_hit_boost_makes_far_impacts_louder(monkeypatch):
+    sfx = _make_sfx()
+    hit = [0, 4 * REFERENCE_DISTANCE_M, 0]
+    physical = _distant_impact(sfx, "terrain", hit).setVolume.call_args.args[0]
+    monkeypatch.setattr(sfx_mod, "DISTANT_IMPACT_BOOST", 1.0)
+
+    boosted = _distant_impact(sfx, "terrain", hit).setVolume.call_args.args[0]
+
+    # Total gain (1/4) ** 0.5 = 1/2, of which OpenAL applies 1/4
+    assert boosted == pytest.approx(2.0 * physical)
+
+
+def test_distant_impact_hit_is_silent_beyond_the_maximum_distance():
+    sfx = _make_sfx()
+
+    sound = _distant_impact(sfx, "terrain", [MAX_DISTANCE_M, 0.0, 0.0])
+
+    sound.play.assert_not_called()
+    sfx.terrain_hit_sound_pool.get_sound.assert_not_called()
+
+
+def test_distant_impact_hit_on_the_player_position_does_not_crash():
+    sfx = _make_sfx()
+
+    sound = _distant_impact(sfx, "terrain", [3.0, 4.0, 5.0], player_pos=(3.0, 4.0, 5.0))
+
+    sound.play.assert_called_once()
+
+
+def test_distant_impact_hit_places_the_sound_at_its_emission_point():
+    """
+    The sound is at the impact, relative to the player (render's origin), and
+    OpenAL attenuates it from the reference distance on.
+    """
+    sfx = _make_sfx()
+    sound = _distant_impact(
+        sfx, "terrain", [100.0, 500.0, 425.0], player_pos=(100.0, 200.0, 25.0)
+    )
+
+    attached_sound, node = sfx.audio3d.attachSoundToObject.call_args.args
+    assert attached_sound is sound
+    assert node.getParent() == sfx.app.render
+    assert tuple(node.getPos()) == pytest.approx((0.0, 300.0, 400.0))
+    sound.set3dMinDistance.assert_called_once_with(REFERENCE_DISTANCE_M)
+
+
+def test_other_3d_sounds_get_the_default_min_distance_back():
+    """
+    Pools are shared (the player's crash into terrain draws from the terrain
+    impact pool): a 3D sound played otherwise gets Panda's default min distance.
+    """
+    sfx = _make_sfx()
+    pool, sound = MagicMock(), MagicMock()
+    pool.get_sound.return_value = sound
+    sfx.audio3d.root = NodePath("render")
+
+    sfx._play_pooled(
+        MagicMock(),
+        pool,
+        volume=1.0,
+        release_name="test",
+        randomize_pitch=True,
+        node=sfx.audio3d.root.attachNewNode("node"),
+    )
+
+    sound.set3dMinDistance.assert_called_once_with(sfx_mod.DEFAULT_3D_MIN_DISTANCE_M)
+
+
+def test_distant_impact_hit_skips_the_sound_when_its_pool_is_exhausted():
+    sfx = _make_sfx()
+    sfx.terrain_hit_sound_pool = MagicMock()
+    sfx.terrain_hit_sound_pool.get_sound.side_effect = RuntimeError("empty")
+    render = NodePath("render")
+    sfx.app = MagicMock(render=render, camera=render.attachNewNode("camera"))
+
+    sfx.distant_impact_hit(
+        game=MagicMock(headless=False),
+        player_ship_pos=np.zeros(3),
+        hit_pos=np.array([10.0, 0.0, 0.0]),
+        impact_type="terrain",
+    )
+
+    sfx.audio3d.attachSoundToObject.assert_not_called()

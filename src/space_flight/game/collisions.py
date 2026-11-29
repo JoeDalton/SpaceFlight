@@ -377,21 +377,19 @@ class CollisionSystem:
         return _normalize(entry.getSurfaceNormal(self.game.root_node))
 
     def _distant_impact(
-        self, entry: CollisionEntry, munition: Munition, impact_type: str
+        self, hit_point: np.ndarray, munition: Munition, impact_type: str
     ):
         """
         Play the impact sound of a munition landing away from the player.
 
-        :param entry: Panda3d's description of the collision
+        :param hit_point: Where the munition struck, in world space
         :param munition: The munition that hit
         :param impact_type: "target" or "terrain"
         """
         self.game.app.sfx.distant_impact_hit(
             game=self.game,
             player_ship_pos=self.game.player.pawn.position,
-            hit_pos=self._to_world(
-                entry.into_node_path.parent.getPos(self.game.root_node)
-            ),
+            hit_pos=hit_point,
             impact_type=impact_type,
             is_player=munition.origin_ship_id == self.game.player.pawn.id,
         )
@@ -479,8 +477,8 @@ class CollisionSystem:
             )
         else:
             # TODO: Mute bots shooting on bots ?
-            self._distant_impact(entry, munition, "target")
             hit_point = self._world_point(entry)
+            self._distant_impact(hit_point, munition, "target")
             hit_velocity = _hit_velocity(destructible)
             # Electric sparks for an ion hit; else blue ice sparks off a
             # still-raised shield, metal sparks off bare hull. All inherit the
@@ -527,8 +525,6 @@ class CollisionSystem:
                 )
             return
 
-        self._distant_impact(entry, munition, "terrain")
-
         # Sparks coloured by the terrain type (water → ice, rock → gray-brown),
         # carried along by its surface where it moves (a turning asteroid). An
         # infinite-plane terrain collider reports a surface normal but not
@@ -543,6 +539,7 @@ class CollisionSystem:
             hit_point = self._world_point(entry)
         else:
             hit_point = munition.impact_position()
+        self._distant_impact(hit_point, munition, "terrain")
         # The terrain's own queries take a point with the frame it is in
         local_hit_point = Point3(*self.game.render_origin.to_local(hit_point))
         terrain = entry.into_node_path.python_tags["owner"]
@@ -684,7 +681,7 @@ class CollisionSystem:
         munition.on_impact()
 
         # Impact feedback
-        self._distant_impact(entry, munition, "target")
+        self._distant_impact(hit_point, munition, "target")
 
     def _ship_contact(
         self,
