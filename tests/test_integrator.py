@@ -42,14 +42,6 @@ def ig():
     return Integrator(game=MockGame(dt=0.1), max_state_size=100)
 
 
-@pytest.fixture
-def ig_debug():
-    """
-    Unused: Integrator has no debug parameter, so this fixture would raise.
-    """
-    return Integrator(game=MockGame(dt=0.1), max_state_size=100, debug=True)
-
-
 # ------------------------------------------------------------------
 # Helpers
 # ------------------------------------------------------------------
@@ -271,6 +263,89 @@ def test_ab2_constant_velocity_advances_by_dt():
     x2 = ig.get_state_variables(idx, 1)
 
     assert x2[0] == pytest.approx(x1[0] + dt * v)
+
+
+# ------------------------------------------------------------------
+# step — AB2 guard against dissimilar time steps
+# ------------------------------------------------------------------
+
+
+def _two_steps(dt_first, dt_second):
+    """
+    Run two steps of dt_first then dt_second on one variable with distinct
+    x_dot and x_dot_previous, and return (x after step 2, x at start of step 2,
+    the derivatives used).
+    """
+    game = MockGame(dt=dt_first)
+    ig = Integrator(game=game, max_state_size=10)
+    idx = ig.set_state_variables(np.array([0.0]), np.array([1.0]), np.array([1.0]))
+    ig.step()
+    x1 = ig.get_state_variables(idx, 1)
+
+    game.game_time.dt = dt_second
+    x_dot, x_dot_previous = np.array([3.0]), np.array([1.0])
+    idx = ig.set_state_variables(x1, x_dot, x_dot_previous)
+    ig.step()
+    return ig.get_state_variables(idx, 1), x1, x_dot, x_dot_previous
+
+
+def _euler(x, x_dot, dt):
+    return x + dt * x_dot
+
+
+def _ab2(x, x_dot, x_dot_previous, dt, dt_previous):
+    return x + 0.5 * dt / dt_previous * (
+        (2 * dt_previous + dt) * x_dot - dt * x_dot_previous
+    )
+
+
+@pytest.mark.parametrize("dt_first, dt_second", [(0.01, 1.0), (0.05, 5.0)])
+def test_step_falls_back_to_euler_after_a_long_frame(dt_first, dt_second):
+    """
+    A step more than 10x longer than the previous one (a long frame) must use
+    forward Euler: AB2's dt/dt_previous extrapolation would blow up.
+    """
+    x2, x1, x_dot, _ = _two_steps(dt_first, dt_second)
+    np.testing.assert_allclose(x2, _euler(x1, x_dot, dt_second))
+
+
+@pytest.mark.parametrize("dt_first, dt_second", [(1.0, 0.01), (5.0, 0.05)])
+def test_step_falls_back_to_euler_after_a_long_previous_frame(dt_first, dt_second):
+    """
+    A step more than 10x shorter than the previous one (the frame after a long
+    frame) must also use forward Euler.
+    """
+    x2, x1, x_dot, _ = _two_steps(dt_first, dt_second)
+    np.testing.assert_allclose(x2, _euler(x1, x_dot, dt_second))
+
+
+@pytest.mark.parametrize("dt_first, dt_second", [(0.1, 0.5), (0.5, 0.1), (0.1, 0.1)])
+def test_step_keeps_ab2_for_similar_time_steps(dt_first, dt_second):
+    """
+    Within the 10x guard (ratios 5, 0.2 and 1) the AB2 formula still applies.
+    """
+    x2, x1, x_dot, x_dot_previous = _two_steps(dt_first, dt_second)
+    np.testing.assert_allclose(x2, _ab2(x1, x_dot, x_dot_previous, dt_second, dt_first))
+    assert not np.allclose(x2, _euler(x1, x_dot, dt_second))
+
+
+@pytest.mark.parametrize("dt_first, dt_second", [(0.1, 1.0), (1.0, 0.1)])
+def test_step_ratio_guard_bounds_are_exclusive(dt_first, dt_second):
+    """
+    A ratio of exactly 10 (or 0.1) is still AB2: only strictly beyond falls
+    back to Euler.
+    """
+    x2, x1, x_dot, x_dot_previous = _two_steps(dt_first, dt_second)
+    np.testing.assert_allclose(x2, _ab2(x1, x_dot, x_dot_previous, dt_second, dt_first))
+
+
+def test_step_guard_handles_zero_previous_dt():
+    """
+    After a paused frame (dt = 0) the next step must not divide by zero and
+    uses forward Euler.
+    """
+    x2, x1, x_dot, _ = _two_steps(0.0, 0.1)
+    np.testing.assert_allclose(x2, _euler(x1, x_dot, 0.1))
 
 
 # ------------------------------------------------------------------

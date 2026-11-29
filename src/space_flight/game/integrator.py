@@ -96,8 +96,19 @@ class Integrator:
         """
         # Get the timespan of the current step
         dt = self.game.game_time.get_time_step()
+        # Compare it to the previous time step to avoid using AB2 on
+        # time steps that are too dissimilar
+        try:
+            dt_ratio = dt / self.dt_previous
+        except (TypeError, ZeroDivisionError):
+            dt_ratio = 1.0
 
-        if (self.dt_previous is None) or (self.dt_previous == 0.0):
+        if (
+            (self.dt_previous is None)
+            or (self.dt_previous == 0.0)
+            or (dt_ratio > 10)
+            or (dt_ratio < 0.1)
+        ):
             self.x_new[: self.next_idx] = (
                 self.x[: self.next_idx] + dt * self.x_dot[: self.next_idx]
             )

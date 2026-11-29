@@ -738,3 +738,59 @@ def test_adjust_engine_pitch_without_engine_sound_is_a_no_op():
     ship.sound = None
 
     ship.adjust_engine_pitch(throttle=1.0)
+
+
+# ---------------------------
+# orientation renormalization (long time steps)
+# ---------------------------
+
+
+def _make_integrating_ship(integrated_state):
+    """A ship whose integrator hands back `integrated_state`, with the rest of
+    move_ship_physics (derivatives, re-registration) stubbed out."""
+    ship = object.__new__(_DerivativesShip)
+    ship.game = MagicMock()
+    ship.game.integrator.get_state_variables.return_value = integrated_state
+    ship.integrator_idx = 0
+    ship.parent = MagicMock()
+    ship.parent.record = False
+    ship.position_correction = np.zeros(3)
+    ship.velocity_correction = np.zeros(3)
+    ship.warp_target_speed_mps = None
+    ship.max_speed_mps = 1000.0
+    ship.compute_derivatives = MagicMock()
+    ship._register_integrator = MagicMock()
+    return ship
+
+
+@pytest.mark.parametrize("scale", [0.3, 1.0, 1.0001, 1.3, 25.0])
+def test_move_ship_physics_renormalizes_the_orientation(scale):
+    """
+    The integrated quaternion drifts off unit norm after a long time step; it
+    must be renormalized before use, so the physics frame matches the render
+    node's (Panda normalizes the quaternion it is given).
+    """
+    direction = np.array([0.5, -0.5, 0.5, 0.5])  # unit
+    state = np.concatenate((np.arange(3.0), direction * scale, [10.0, 0.0, 0.0]))
+    ship = _make_integrating_ship(state)
+
+    ship.move_ship_physics()
+
+    np.testing.assert_allclose(magnitude(ship.orientation), 1.0)
+    np.testing.assert_allclose(ship.orientation, direction)
+    # the state registered for the next step carries the unit quaternion
+    np.testing.assert_allclose(ship.state[3:7], direction)
+
+
+def test_move_ship_physics_renormalization_leaves_the_rest_of_the_state():
+    """
+    Only the quaternion is rescaled: position and speed pass through untouched.
+    """
+    state = np.concatenate(([1.0, 2.0, 3.0], [2.0, 0.0, 0.0, 0.0], [4.0, 5.0, 6.0]))
+    ship = _make_integrating_ship(state)
+
+    ship.move_ship_physics()
+
+    np.testing.assert_allclose(ship.position, [1.0, 2.0, 3.0])
+    np.testing.assert_allclose(ship.speed, [4.0, 5.0, 6.0])
+    np.testing.assert_allclose(ship.orientation, [1.0, 0.0, 0.0, 0.0])

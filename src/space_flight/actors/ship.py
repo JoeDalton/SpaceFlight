@@ -28,6 +28,7 @@ from space_flight.utils import (
     cross3,
     low_pass_filter_first_order,
     magnitude,
+    normalize,
     rotation_matrix_coefficients,
 )
 from space_flight.weapons import PHYSICAL
@@ -754,6 +755,10 @@ class Ship(Pawn):
             first_idx=self.integrator_idx,
             n_var=10,
         )
+        # Normalize the orientation quaternion to avoid orientation drift from long
+        # time steps
+        self.state[3:7] = normalize(self.state[3:7])
+
         # Apply position and velocity collision corrections
         self.state[:3] += self.position_correction
         self.state[7:10] += self.velocity_correction
