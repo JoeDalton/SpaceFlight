@@ -5,7 +5,6 @@ import math
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
-import yaml
 from panda3d.core import AudioSound, NodePath, Quat, Vec3
 
 from space_flight import (
@@ -19,9 +18,11 @@ from space_flight import (
     WARP_RELAX_MIN_FRAMES,
     WARP_RELAX_TIME_S,
 )
+from space_flight.actors.model_configuration import load_ship_configuration
 from space_flight.actors.pawn import Pawn
 from space_flight.actors.ship_model import ShipModel
 from space_flight.fx.damage_fx import DamageFX
+from space_flight.fx.wingtip_vortex import WingtipVortexFX, load_wingtip_positions
 from space_flight.game.collisions import attach_collision_sphere
 from space_flight.utils import (
     clamp,
@@ -122,31 +123,6 @@ def turn_rate_scale(throttle: float) -> float:
     return TURN_RATE_FULL_THRUST_FRACTION + boost_ratio * (
         TURN_RATE_BOOST_MAX_FRACTION - TURN_RATE_FULL_THRUST_FRACTION
     )
-
-
-def load_model_configuration(kind: str, name: str) -> dict:
-    """
-    Load a model's configuration file, datafiles/models/<kind>/<name>/
-    configuration.yaml.
-
-    :param kind: The kind of model, i.e. its models subdirectory ("ships",
-        "turrets", "tractor_beams")
-    :param name: The model's name, i.e. its configuration directory name
-    :return: The configuration dictionary
-    """
-    filepath = DATAFILES_PATH / f"models/{kind}/{name}/configuration.yaml"
-    with open(filepath, "r") as f:
-        return yaml.safe_load(f)
-
-
-def load_ship_configuration(ship_type: str) -> dict:
-    """
-    Load a ship type's configuration file.
-
-    :param ship_type: The ship type, i.e. its configuration directory name
-    :return: The configuration dictionary
-    """
-    return load_model_configuration("ships", ship_type)
 
 
 class Ship(Pawn):
@@ -265,6 +241,10 @@ class Ship(Pawn):
         self.state_dot = np.zeros(10)
         self.state_dot_previous = np.zeros(10)
         self.pqr = np.zeros(3)
+        # Angle of attack and side-slip of the airflow, degrees (0 without
+        # airflow: space flight model, no speed, warp)
+        self.angle_of_attack_deg = 0.0
+        self.side_slip_angle_deg = 0.0
         self.scalar_thrust_n = 0
 
         # Prepare state corrections due to collisions
@@ -287,6 +267,15 @@ class Ship(Pawn):
         self.damage_fx = self._build_damage_fx()
         if self.damage_fx is not None:
             self.parent.add_task(method=self.damage_fx.update)
+
+        # Wingtip vortices of a ship pulling hard in the air (if it has wingtips)
+        self.vortex_fx = None
+        wingtips = load_wingtip_positions(self.conf)
+        if wingtips:
+            self.vortex_fx = WingtipVortexFX(
+                game=self.game, owner=self, positions=wingtips
+            )
+            self.parent.add_task(method=self.vortex_fx.update)
 
         # Body-frame bounding box for AI that needs the target's extents (the
         # capital-ship orbit's oriented bounding box); the reader rotates it by the
@@ -415,6 +404,7 @@ class Ship(Pawn):
             parent_node=self.node,
             ship_type=ship_type,
             is_cockpit=is_cockpit,
+            conf=self.conf,
         )
 
     def _turn_rate_scale(self, throttle: float) -> float:
@@ -594,6 +584,8 @@ class Ship(Pawn):
             speed_norm_squared = speed_norm**2
             if math.isnan(speed_norm) or (speed_norm <= 1e-4):
                 # No lift or drag without speed
+                self.angle_of_attack_deg = 0.0
+                self.side_slip_angle_deg = 0.0
                 self.drag_n = np.zeros(3)
                 self.lift_n = np.zeros(3)
                 self.lift_body_n = np.zeros(3)
@@ -610,19 +602,21 @@ class Ship(Pawn):
                 airflow_direction_body = (
                     np.array((airflow_x, airflow_y, airflow_z)) / speed_norm
                 )
-                angle_of_attack_deg = -math.degrees(math.atan2(-airflow_z, -airflow_y))
+                self.angle_of_attack_deg = -math.degrees(
+                    math.atan2(-airflow_z, -airflow_y)
+                )
                 # Clamp before arcsin: the ratio is mathematically in [-1, 1]
                 # (a velocity component over the speed norm) but float error can
                 # push it just past ±1, making arcsin return NaN.
-                side_slip_angle_deg = math.degrees(
+                self.side_slip_angle_deg = math.degrees(
                     math.asin(clamp(airflow_x / speed_norm, -1.0, 1.0))
                 )
                 self.lift_body_n = speed_norm_squared * (
                     self.lift_factor
-                    * angle_of_attack_deg
+                    * self.angle_of_attack_deg
                     * cross3(airflow_direction_body, RIGHT_BODY)
                     + self.lateral_lift_factor
-                    * side_slip_angle_deg
+                    * self.side_slip_angle_deg
                     * cross3(
                         UP_BODY,
                         airflow_direction_body,
@@ -658,6 +652,8 @@ class Ship(Pawn):
 
         elif FLIGHT_MODEL == "space":
             # Neither lift nor drag
+            self.angle_of_attack_deg = 0.0
+            self.side_slip_angle_deg = 0.0
             self.drag_n = np.zeros(3)
             self.lift_n = np.zeros(3)
             self.lift_body_n = np.zeros(3)
@@ -696,6 +692,8 @@ class Ship(Pawn):
         relax_time_s = max(WARP_RELAX_TIME_S, WARP_RELAX_MIN_FRAMES * dt)
         target_velocity = self.warp_target_speed_mps * self.forward
         self.thrust_n = np.zeros(3)
+        self.angle_of_attack_deg = 0.0
+        self.side_slip_angle_deg = 0.0
         self.drag_n = np.zeros(3)
         self.lift_n = np.zeros(3)
         self.lift_body_n = np.zeros(3)
@@ -1169,6 +1167,10 @@ class Ship(Pawn):
             if self.damage_fx is not None:
                 self.damage_fx.clean()
                 self.damage_fx = None
+            # Let the wingtip vortices fade out where they are
+            if self.vortex_fx is not None:
+                self.vortex_fx.clean()
+                self.vortex_fx = None
             # Remove node
             self.node.remove_node()
             self.node = None

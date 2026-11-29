@@ -13,7 +13,8 @@ from unittest.mock import MagicMock
 import numpy as np
 import pytest
 
-from space_flight.actors.ship_model import ShipModel
+from space_flight.actors.model_configuration import load_ship_configuration
+from space_flight.actors.ship_model import ModelPlacement, ShipModel
 
 
 @pytest.fixture
@@ -52,30 +53,35 @@ def make_ship_model(mock_game, ship_type: str, is_cockpit: bool) -> ShipModel:
 
 
 @pytest.mark.parametrize(
-    "ship_type, is_cockpit, expected_offset",
+    "ship_type, is_cockpit",
     [
-        ("a-wing", True, np.array([0.0, 0.8, -0.2])),
-        ("a-wing", False, np.array([0.0, 0.0, 0.0])),
-        ("tie-interceptor", True, np.array([0.0, 0.9, -0.2])),
-        ("tie-interceptor", False, np.array([0.0, 0.0, 0.0])),
-        ("tie-bomber", True, np.array([0.0, 0.9, -0.2])),
-        ("tie-bomber", False, np.array([1.5, 0.0, 0.0])),
-        ("y-wing", True, np.array([0.0, 0.7, -0.5])),
-        ("y-wing", False, np.array([0.0, 0.0, 0.0])),
-        ("x-wing", True, np.array([0.0, 0.9, -0.2])),
-        ("x-wing", False, np.array([0.0, 0.0, 0.0])),
-        ("tie-fighter", True, np.array([0.0, 0.9, -0.2])),
-        ("tie-fighter", False, np.array([3.7, 0.0, 6.5])),
-        ("gr-75", False, np.array([0.0, 0.0, 0.0])),
-        ("cr-90", False, np.array([0.0, 0.0, 0.0])),
-        ("isd", False, np.array([0.0, -700.0, 0.0])),
+        ("a-wing", True),
+        ("a-wing", False),
+        ("tie-interceptor", True),
+        ("tie-interceptor", False),
+        ("tie-bomber", True),
+        ("tie-bomber", False),
+        ("y-wing", True),
+        ("y-wing", False),
+        ("x-wing", True),
+        ("x-wing", False),
+        ("tie-fighter", True),
+        ("tie-fighter", False),
+        ("gr-75", False),
+        ("cr-90", False),
+        ("isd", False),
     ],
 )
-def test_ship_model_offset_per_type(mock_game, ship_type, is_cockpit, expected_offset):
+def test_ship_model_offset_per_type(mock_game, ship_type, is_cockpit):
     """
-    ShipModel stores the correct positional offset for each ship_type /
-    is_cockpit combination.
+    ShipModel takes the offset of its model from the ship type's configuration
+    (model_placement), the cockpit's or the exterior's.
     """
+    kind = "cockpit" if is_cockpit else "exterior"
+    expected_offset = load_ship_configuration(ship_type)["model_placement"][kind][
+        "offset"
+    ]
+
     model = make_ship_model(mock_game, ship_type, is_cockpit)
 
     np.testing.assert_array_almost_equal(model.offset, expected_offset)
@@ -207,3 +213,65 @@ def test_ship_model_clean_calls_remove_node_on_model(mock_game):
     ship_model.clean()
 
     internal_model.removeNode.assert_called_once()
+
+
+# ---------------------------
+# Placement, from the ship's configuration
+# ---------------------------
+
+
+def test_the_placement_is_read_from_the_configuration():
+    conf = {
+        "model_placement": {
+            "exterior": {
+                "offset": [1.0, 2.0, 3.0],
+                "orientation": [0.0, 0.0, 1.0, 0.0],
+                "scale": 0.5,
+                "tilt": False,
+            }
+        }
+    }
+
+    placement = ModelPlacement.from_conf(conf, "x-wing", is_cockpit=False)
+
+    assert placement.offset == (1.0, 2.0, 3.0)
+    assert placement.orientation == np.quaternion(0.0, 0.0, 1.0, 0.0)
+    assert placement.scale == 0.5
+    assert placement.tilt is False
+
+
+def test_the_placement_defaults_to_the_models_own_scale_and_the_tilt():
+    conf = {"model_placement": {"cockpit": {"offset": [0.0, 1.0, 0.0]}}}
+
+    placement = ModelPlacement.from_conf(conf, "x-wing", is_cockpit=True)
+
+    assert placement.scale is None
+    assert placement.tilt is True
+    assert placement.orientation == np.quaternion(1.0, 0.0, 0.0, 0.0)
+
+
+@pytest.mark.parametrize("conf", [{}, {"model_placement": {"exterior": {}}}])
+def test_a_configuration_that_does_not_place_the_model_is_refused(conf):
+    with pytest.raises(ValueError, match="model_placement.cockpit"):
+        ModelPlacement.from_conf(conf, "x-wing", is_cockpit=True)
+
+
+def test_ship_model_places_itself_by_the_given_configuration(mock_game):
+    conf = {
+        "model_placement": {
+            "exterior": {"offset": [4.0, 5.0, 6.0], "scale": 2.0, "tilt": False}
+        }
+    }
+
+    model = ShipModel(
+        game=mock_game,
+        parent_node=MagicMock(),
+        ship_type="x-wing",
+        is_cockpit=False,
+        conf=conf,
+    )
+
+    np.testing.assert_array_equal(model.offset, [4.0, 5.0, 6.0])
+    model.model.setScale.assert_called_with(2.0)
+    # No tilt: the orientation is the configured one
+    assert model.orientation == np.quaternion(1.0, 0.0, 0.0, 0.0)

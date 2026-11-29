@@ -261,6 +261,21 @@ constant of the Python module, fed in as a uniform.
   (`TRAIL_CYLINDER_POWER`, `TRAIL_CORE_*`). The trail outlives its ordnance and removes
   itself once faded.
 
+  The ribbon is the generic `RibbonTrail` of
+  [`fx/ribbon_trail.py`](../../src/space_flight/fx/ribbon_trail.py), whose
+  `RibbonStyle.glowing` picks the look: glowing (the missile: unlit, additive,
+  hot core) or **lit** (`uGlowing = 0`: the cylinder's shading gives the alpha of
+  a `uColor * uLight` ribbon, alpha-blended and hidden by the clouds in front of
+  it). Each point keeps the `emission` the trail had when it was recorded, so a
+  trail's opacity is fixed at its source and fades with age.
+- **Wingtip vortices** ([`fx/wingtip_vortex.py`](../../src/space_flight/fx/wingtip_vortex.py)):
+  a lit, white `RibbonTrail` from each tip listed in a ship's configuration
+  (`wingtip_vortex_positions`, body frame). `uLight` is the light at the ship
+  (`Scene.light_at`, WorldBuilder's `World.light_at`), read a few times a second;
+  the emission is the turn intensity (angle of attack) times the air density
+  (`Scene.air_density`, `World.air_density`, added to WorldBuilder at import by
+  `utils/worldbuilder_patches.py` until it has its own).
+
 ## Behind the clouds
 
 The world's clouds write no depth, and every translucent effect drawn in the

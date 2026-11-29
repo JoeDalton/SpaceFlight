@@ -7,8 +7,11 @@ import numpy as np
 import quaternion  # noqa: F401 - registers np.quaternion; needed before any use below
 from panda3d.core import NodePath, Quat
 
-from space_flight import DATAFILES_PATH
-from space_flight.global_architecture.asset_manager import gltf_model_tilt_quaternion
+from space_flight.actors.model_configuration import load_ship_configuration
+from space_flight.global_architecture.asset_manager import (
+    SHIP_MODELS,
+    gltf_model_tilt_quaternion,
+)
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -17,11 +20,12 @@ if TYPE_CHECKING:
 
 
 @dataclass(frozen=True)
-class ModelSpec:
+class ModelPlacement:
     """
-    How a ship's 3D model is placed on its ship node.
+    How a ship's 3D model is placed on its ship node: the ``model_placement``
+    section of the ship's configuration, one entry per model ("cockpit",
+    "exterior").
 
-    :param path: The glTF file, relative to datafiles/models
     :param offset: Model position on the ship node
     :param orientation: Model orientation on the ship node
     :param scale: Model scale, or None to leave the model's own
@@ -29,65 +33,33 @@ class ModelSpec:
         gltf_model_tilt_quaternion)
     """
 
-    path: str
     offset: tuple[float, float, float]
     orientation: np.quaternion
-    scale: float | None
+    scale: float | None = None
     tilt: bool = True
 
-
-# Turns a glTF model (+Z forward) around to face the ship's +Y
-_FLIP = np.quaternion(0.0, 0.0, 1.0, 0.0)
-# Half a turn about the vertical axis
-_YAW_180 = np.quaternion(0.0, 0.0, 0.0, 1.0)
-_TIE_COCKPIT = "ships/tie_common/cockpit/scene.gltf"
-
-#: (ship type, is_cockpit) -> its model
-_MODELS = {
-    ("a-wing", True): ModelSpec(
-        "ships/a-wing/cockpit/scene.gltf", (0.0, 0.8, -0.2), _FLIP, 0.8
-    ),
-    ("a-wing", False): ModelSpec(
-        "ships/a-wing/exterior/scene.gltf", (0.0, 0.0, 0.0), _FLIP, 0.01
-    ),
-    ("tie-interceptor", True): ModelSpec(_TIE_COCKPIT, (0.0, 0.9, -0.2), _FLIP, None),
-    ("tie-interceptor", False): ModelSpec(
-        "ships/tie-interceptor/exterior/scene.gltf", (0.0, 0.0, 0.0), _FLIP, 4.1
-    ),
-    ("tie-bomber", True): ModelSpec(_TIE_COCKPIT, (0.0, 0.9, -0.2), _FLIP, None),
-    ("tie-bomber", False): ModelSpec(
-        "ships/tie-bomber/exterior/scene.gltf", (1.5, 0.0, 0.0), _FLIP, 1.0
-    ),
-    ("y-wing", True): ModelSpec(
-        "ships/y-wing/cockpit/scene.gltf", (0.0, 0.7, -0.5), _FLIP, None
-    ),
-    ("y-wing", False): ModelSpec(
-        "ships/y-wing/exterior/scene.gltf", (0.0, 0.0, 0.0), _FLIP, 0.115
-    ),
-    ("x-wing", True): ModelSpec(
-        "ships/x-wing/cockpit/scene.gltf", (0.0, 0.9, -0.2), _FLIP, None
-    ),
-    ("x-wing", False): ModelSpec(
-        "ships/x-wing/exterior/scene.gltf", (0.0, 0.0, 0.0), _YAW_180 * _FLIP, 0.5
-    ),
-    ("tie-fighter", True): ModelSpec(_TIE_COCKPIT, (0.0, 0.9, -0.2), _FLIP, None),
-    ("tie-fighter", False): ModelSpec(
-        "ships/tie-fighter/exterior/scene.gltf", (3.7, 0.0, 6.5), _FLIP, 0.035
-    ),
-    ("gr-75", False): ModelSpec(
-        "ships/gr-75/scene.gltf", (0.0, 0.0, 0.0), _YAW_180, 1.0, tilt=False
-    ),
-    ("cr-90", False): ModelSpec(
-        "ships/cr-90/scene.gltf", (0.0, 0.0, 0.0), _YAW_180, 1.0, tilt=False
-    ),
-    ("isd", False): ModelSpec(
-        "star_wars_imperial-class_star_destroyer/scene.gltf",
-        (0.0, -700.0, 0.0),
-        _YAW_180,
-        1.0,
-        tilt=False,
-    ),
-}
+    @classmethod
+    def from_conf(cls, conf: dict, ship_type: str, is_cockpit: bool) -> ModelPlacement:
+        """
+        :param conf: A ship's configuration
+        :param ship_type: The ship's type (for the error message)
+        :param is_cockpit: Whether the cockpit model is placed, not the exterior
+        :return: The model's placement
+        :raises ValueError: if the configuration does not place that model
+        """
+        kind = "cockpit" if is_cockpit else "exterior"
+        entry = (conf.get("model_placement") or {}).get(kind)
+        if entry is None:
+            raise ValueError(
+                f"{ship_type}'s configuration has no model_placement.{kind}"
+            )
+        scale = entry.get("scale")
+        return cls(
+            offset=tuple(float(c) for c in entry.get("offset", (0.0, 0.0, 0.0))),
+            orientation=np.quaternion(*entry.get("orientation", (1.0, 0.0, 0.0, 0.0))),
+            scale=None if scale is None else float(scale),
+            tilt=bool(entry.get("tilt", True)),
+        )
 
 
 def exterior_model_path(ship_type: str) -> Path | None:
@@ -95,8 +67,7 @@ def exterior_model_path(ship_type: str) -> Path | None:
     :param ship_type: A ship model's name (e.g. "x-wing")
     :return: The file of its exterior model (what bots fly), None if unknown
     """
-    spec = _MODELS.get((ship_type, False))
-    return None if spec is None else DATAFILES_PATH / "models" / spec.path
+    return SHIP_MODELS.get((ship_type, False))
 
 
 class AnchoredModel:
@@ -148,22 +119,35 @@ class ShipModel(AnchoredModel):
         parent_node: NodePath,
         ship_type: str = "a-wing",
         is_cockpit: bool = True,
+        conf: dict | None = None,
     ):
+        """
+        :param game: The game/flight state
+        :param parent_node: The ship node the model is anchored to
+        :param ship_type: The ship type
+        :param is_cockpit: Whether to show the cockpit rather than the exterior
+        :param conf: The ship's configuration, which says where the model sits
+            (``model_placement``); loaded from the ship type if None
+        :raises NotImplementedError: if the ship type has no such model
+        """
         self.game = game
         self.ship_type = ship_type
-        spec = _MODELS.get((ship_type, is_cockpit))
-        if spec is None:
+        path = SHIP_MODELS.get((ship_type, is_cockpit))
+        if path is None:
             raise NotImplementedError(f"{ship_type=} {is_cockpit=}")
+        if conf is None:
+            conf = load_ship_configuration(ship_type)
+        placement = ModelPlacement.from_conf(conf, ship_type, is_cockpit)
         # Instantiate already-loaded models to a new node
         self.model = self.game.root_node.attachNewNode("ship_model_instance")
         self.game.app.asset_manager.instantiate_3d_model_to_node(
-            path=DATAFILES_PATH / "models" / spec.path, parent_node=self.model
+            path=path, parent_node=self.model
         )
-        self.offset = np.array(spec.offset)
-        self.orientation = spec.orientation
-        if spec.tilt:
+        self.offset = np.array(placement.offset)
+        self.orientation = placement.orientation
+        if placement.tilt:
             self.orientation = self.orientation * gltf_model_tilt_quaternion(self.game)
-        if spec.scale is not None:
-            self.model.setScale(spec.scale)
+        if placement.scale is not None:
+            self.model.setScale(placement.scale)
 
         self.anchor_model(parent_node)

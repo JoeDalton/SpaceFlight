@@ -6,7 +6,7 @@ import numpy as np
 
 from space_flight.actors.major_ship.targeting_system import TargetingSystem
 from space_flight.actors.major_ship.tracking_mount import TrackingMount
-from space_flight.actors.ship import load_model_configuration
+from space_flight.actors.model_configuration import load_model_configuration
 from space_flight.ai import Personality
 from space_flight.ai.auto_aim import AutoAim
 from space_flight.global_architecture.gameplay_settings import (

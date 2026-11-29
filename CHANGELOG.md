@@ -7,9 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+### Added
+
+- Tip vortex trails when turning hard in atmosphere #201
+- A simple ship previewer #201
+
+### Changed
+
+- Reorganized data to avoid duplications and hardcoding of config parameters #201
+
 ### Fixed
 
 - Ship orientation breaking when there is a spike in frame cost #191
+- TIE/ln size #201
 
 
 ## [0.7.0] - 2026-11-28

@@ -37,7 +37,7 @@ from space_flight import (
     WARP_TUNNEL_OPACITY,
 )
 from space_flight.fx import make_fullscreen_quad
-from space_flight.utils import clamp
+from space_flight.utils import smooth_step_up
 
 if TYPE_CHECKING:
     from panda3d.core import GraphicsOutput, NodePath
@@ -117,12 +117,6 @@ def set_resolution(quads: list[NodePath], win: GraphicsOutput):
     res = LVecBase2f(win.getXSize(), win.getYSize())
     for quad in quads:
         quad.setShaderInput("iResolution", res)
-
-
-def smoothstep(x: float) -> float:
-    """Ease 0..1 with a Hermite curve for a softer-feeling fade."""
-    x = clamp(x, 0.0, 1.0)
-    return x * x * (3.0 - 2.0 * x)
 
 
 class HyperspaceOverlay:
@@ -261,7 +255,9 @@ class HyperspaceOverlay:
         if not self.transitioning:
             return
         self._fade_t += dt
-        progress = smoothstep(self._fade_t / self.look.fade_duration)
+        progress = smooth_step_up(
+            x=self._fade_t / self.look.fade_duration, x_step=0.5, width=1.0
+        )
         if self._next_phase is None:
             # Fading out: the settled phase itself goes transparent
             self._quads[self._back].setShaderInput("iAlpha", 1.0 - progress)

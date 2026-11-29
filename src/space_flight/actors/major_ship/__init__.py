@@ -17,7 +17,7 @@ from typing import TYPE_CHECKING, Any
 from space_flight.actors.major_ship.capital_ship import CapitalShip
 from space_flight.actors.major_ship.escort_ship import EscortShip
 from space_flight.actors.major_ship.major_ship import MajorShip
-from space_flight.actors.ship import load_ship_configuration
+from space_flight.actors.model_configuration import load_ship_configuration
 
 if TYPE_CHECKING:
     from space_flight.game.flight_state import FlightState

@@ -22,6 +22,31 @@ if TYPE_CHECKING:
 # TODO use bam files for faster loading of 3D models
 
 
+_SHIPS_PATH = DATAFILES_PATH / "models/ships"
+TIE_COCKPIT_MODEL = _SHIPS_PATH / "tie_common/cockpit/scene.gltf"
+
+#: (ship type, is_cockpit) -> the glTF file of its model. Where the model sits on
+#: the ship is in the ship's configuration (``model_placement``).
+SHIP_MODELS: dict[tuple[str, bool], Path] = {
+    ("nubian_n1", True): _SHIPS_PATH / "nubian_n1/cockpit/scene.gltf",
+    ("nubian_n1", False): _SHIPS_PATH / "nubian_n1/cockpit/scene.gltf",  # Same model
+    ("a-wing", True): _SHIPS_PATH / "a-wing/cockpit/scene.gltf",
+    ("a-wing", False): _SHIPS_PATH / "a-wing/exterior/scene.gltf",
+    ("tie-interceptor", True): TIE_COCKPIT_MODEL,
+    ("tie-interceptor", False): _SHIPS_PATH / "tie-interceptor/exterior/scene.gltf",
+    ("tie-bomber", True): TIE_COCKPIT_MODEL,
+    ("tie-bomber", False): _SHIPS_PATH / "tie-bomber/exterior/scene.gltf",
+    ("y-wing", True): _SHIPS_PATH / "y-wing/cockpit/scene.gltf",
+    ("y-wing", False): _SHIPS_PATH / "y-wing/exterior/scene.gltf",
+    ("x-wing", True): _SHIPS_PATH / "x-wing/cockpit/scene.gltf",
+    ("x-wing", False): _SHIPS_PATH / "x-wing/exterior/scene.gltf",
+    ("tie-fighter", True): TIE_COCKPIT_MODEL,
+    ("tie-fighter", False): _SHIPS_PATH / "tie-fighter/exterior/scene.gltf",
+    ("gr-75", False): _SHIPS_PATH / "gr-75/exterior/scene.gltf",
+    ("cr-90", False): _SHIPS_PATH / "cr-90/exterior/scene.gltf",
+    ("isd", False): _SHIPS_PATH / "isd/exterior/scene.gltf",
+}
+
 # Assets preloaded by the splash screen, by path (the cache's key)
 # A model whose nodes are looked up or moved (a turret's joints, a GUI map's
 # named parts) must say "flatten": False.
@@ -35,28 +60,12 @@ COMMON_ASSETS_TO_LOAD: dict[Path, dict[str, Any]] = {
     DATAFILES_PATH / "menus/thumb_map.egg": {"type": "model", "flatten": False},
     DATAFILES_PATH / "menus/xbone-icons.egg": {"type": "model", "flatten": False},
     DATAFILES_PATH / "menus/dialog.png": {"type": "texture"},
-    # Ships
-    DATAFILES_PATH / "models/ships/a-wing/cockpit/scene.gltf": {"type": "model"},
-    DATAFILES_PATH / "models/ships/a-wing/exterior/scene.gltf": {"type": "model"},
-    DATAFILES_PATH / "models/ships/x-wing/cockpit/scene.gltf": {"type": "model"},
-    DATAFILES_PATH / "models/ships/x-wing/exterior/scene.gltf": {"type": "model"},
-    DATAFILES_PATH / "models/ships/y-wing/cockpit/scene.gltf": {"type": "model"},
-    DATAFILES_PATH / "models/ships/y-wing/exterior/scene.gltf": {"type": "model"},
-    DATAFILES_PATH / "models/ships/tie_common/cockpit/scene.gltf": {"type": "model"},
-    DATAFILES_PATH / "models/ships/tie-interceptor/exterior/scene.gltf": {
-        "type": "model"
-    },
-    DATAFILES_PATH / "models/ships/tie-bomber/exterior/scene.gltf": {"type": "model"},
-    DATAFILES_PATH / "models/ships/tie-fighter/exterior/scene.gltf": {"type": "model"},
-    # Capital ships (heavy glTF — preload so the level build never blocks on them)
-    DATAFILES_PATH / "models/ships/gr-75/scene.gltf": {"type": "model"},
-    DATAFILES_PATH / "models/ships/cr-90/scene.gltf": {"type": "model"},
+    # Ships (the capital ships' glTF are heavy: preloaded so the level build never
+    # blocks on them)
+    **{path: {"type": "model"} for path in SHIP_MODELS.values()},
     DATAFILES_PATH / "models/turrets/test/turret.glb": {
         "type": "model",
         "flatten": False,
-    },
-    DATAFILES_PATH / "models/star_wars_imperial-class_star_destroyer/scene.gltf": {
-        "type": "model"
     },
     # Battle sounds
     DATAFILES_PATH / "sounds/impacts/player_crash/short": {

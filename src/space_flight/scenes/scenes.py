@@ -24,6 +24,9 @@ from space_flight.fx.speed_dust_cloud import SpeedDustCloud
 from space_flight.game.collisions import CollisionLayers
 from space_flight.scenes.planet_2d import Planet2D
 
+# Installs the WorldBuilder features it lacks (World.air_density)
+from space_flight.utils import worldbuilder_patches  # noqa: F401  # isort: skip
+
 if TYPE_CHECKING:
     from panda3d.core import NodePath
     from world_builder.asteroids.field import AsteroidField
@@ -147,6 +150,33 @@ class Scene:
         """
         world = getattr(self, "world", None)
         return math.inf if world is None else world.altitude_at(position)
+
+    def air_density(self, position: Sequence[float]) -> float:
+        """
+        The air density at a position, relative to the ground's of the nearest
+        body (``World.air_density``).
+
+        :param position: A world position
+        :return: 1 at the ground of a body with an atmosphere, falling to 0 at
+            its top; 0 in a scene without bodies, in open space and above airless
+            bodies
+        """
+        world = getattr(self, "world", None)
+        return 0.0 if world is None else world.air_density(position)
+
+    def light_at(self, position: Sequence[float]) -> tuple[np.ndarray, np.ndarray]:
+        """
+        The light at a position, as WorldBuilder lights the ground there
+        (``World.light_at``: through the air, in the world's shadows).
+
+        :param position: A world position
+        :return: (direct, ambient), linear RGB; full white sun and no ambient in
+            a scene without a world
+        """
+        world = getattr(self, "world", None)
+        if world is None:
+            return np.ones(3), np.zeros(3)
+        return world.light_at(position)
 
     def warp_speed_mps(self, position: Sequence[float]) -> float:
         """

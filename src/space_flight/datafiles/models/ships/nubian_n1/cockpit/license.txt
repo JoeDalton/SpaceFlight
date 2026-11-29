@@ -1,0 +1,11 @@
+Model Information:
+* title:	Naboo Starfighter_01
+* source:	https://sketchfab.com/3d-models/naboo-starfighter-01-c7e6688d5b6542cf804d74bda07cd793
+* author:	rodrigoscar (https://sketchfab.com/rodrigoscar)
+
+Model License:
+* license type:	CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+* requirements:	Author must be credited. Commercial use is allowed.
+
+If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
+This work is based on "Naboo Starfighter_01" (https://sketchfab.com/3d-models/naboo-starfighter-01-c7e6688d5b6542cf804d74bda07cd793) by rodrigoscar (https://sketchfab.com/rodrigoscar) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)

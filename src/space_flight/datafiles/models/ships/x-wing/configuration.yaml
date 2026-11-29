@@ -20,7 +20,9 @@ hit_box_radius_m: 6.0
 laser_base_range_m: 1500
 laser_color: red
 laser_fire_rate: 7.5
-cannon_positions: [[5.2, 5, 0.5], [-5.2, 5, -2.5], [-5.2, 5, 0.5], [5.2, 5, -2.5]]
+cannon_positions: [[5.2, 5, 0.35], [-5.2, 5, -2.45], [-5.2, 5, 0.35], [5.2, 5, -2.45]]
+# Wingtip vortices when turning hard in the air (body frame: X right, Y forward, Z up)
+wingtip_vortex_positions: [[5.2, -3, 0.35], [-5.2, -3, -2.45], [-5.2, -3, 0.35], [5.2, -3, -2.45]]
 ordnance_launcher_position: [0, 0, -1]
 laser_sound: sounds/weapons/XWING_BLASTER.wav
 shot_power: 60.0
@@ -52,3 +54,18 @@ cockpit_spark_emitters: models/ships/x-wing/cockpit/spark_emitters.yaml
 
 exterior_engine_sound: sounds/engines/x-wing/xw_ext_med.ogg
 interior_engine_sound: sounds/engines/x-wing/xw_int_med.ogg
+
+# How the 3D models sit on the ship's node (see actors/ship_model.py), per model:
+#   offset: position on the node, body frame (X right, Y forward, Z up), metres
+#   orientation: quaternion (w, x, y, z) on the node
+#   scale: the model's scale (absent: the model's own)
+#   tilt: whether the orientation is composed with the glTF tilt (default true,
+#     see gltf_model_tilt_quaternion)
+model_placement:
+  cockpit:
+    offset: [0.0, 0.9, -0.2]
+    orientation: [0.0, 0.0, 1.0, 0.0]  # half a turn about Y
+  exterior:
+    offset: [0.0, 1.4, -1.0]
+    orientation: [0.0, -1.0, 0.0, 0.0]  # half a turn about X
+    scale: 0.5

@@ -384,7 +384,10 @@ def test_fighters_launch_their_ordnance_from_below_the_hull(path):
         conf = yaml.safe_load(f)
 
     if "loadout" in conf and "cannon_positions" in conf:
-        assert conf["ordnance_launcher_position"] == [0, 0, -1]
+        # On the centre line, under the hull
+        x, _, z = conf["ordnance_launcher_position"]
+        assert x == 0
+        assert z < 0
 
 
 # ---------------------------

@@ -497,7 +497,7 @@ class Player:
         distance_scores = smooth_step_down(
             x=distances,
             x_step=3000,
-            slope=0.01,
+            width=710.0,
         )
         # Forwardness contribution
         forward_scores = (0.5 + 0.5 * alignments) ** 2

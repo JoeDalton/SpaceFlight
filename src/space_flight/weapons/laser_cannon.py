@@ -230,6 +230,94 @@ class LaserCannon(Weapon):
         super().clean()
 
 
+def build_laser_visual(
+    game: FlightState, start_position: Point3, velocity: np.ndarray, color: Vec3
+) -> NodePath:
+    """
+    The visual of a laser bolt: a camera-facing card with the capsule-impostor
+    shader, oriented along its travel direction. Its position is left to the
+    caller.
+
+    :param game: The game/flight state (root node, render origin, scene)
+    :param start_position: Where the bolt starts, world frame (float64)
+    :param velocity: The bolt's world velocity (its direction orients the card)
+    :param color: The halo's tint, linear RGB
+    :return: The bolt's node, a child of the game's root node
+    """
+    # Camera-facing card; the shader expands it and draws the capsule.
+    cm = CardMaker("laser")
+    cm.set_frame(-1.0, 1.0, -1.0, 1.0)
+    shot = game.root_node.attach_new_node(cm.generate())
+
+    # Orient the node so its local +Z runs along the bolt's travel direction.
+    # This is what the swept collision segment (built along local Z in
+    # _attach_collider) relies on; the capsule core is likewise placed along
+    # local Z below. The roll about that axis is irrelevant (the capsule is
+    # axially symmetric and the shader re-faces the card every frame), so the
+    # preset up_hint from the spawn-time camera is only there to pin one.
+    # Headless runs have no camera (no window ever opened); the billboard
+    # orientation is then irrelevant since nothing gets rendered, so any
+    # non-degenerate up_hint works.
+    camera = game.app.camera
+    if camera is not None:
+        to_camera_vector = Vec3(
+            *(
+                game.render_origin.to_world(camera.get_pos(game.root_node))
+                - np.asarray(start_position, dtype=float)
+            )
+        )
+    else:
+        to_camera_vector = Vec3(0, 0, 1)
+    orientation_quat = build_axis_billboard_quat(
+        forward=velocity, up_hint=to_camera_vector
+    ) * np.quaternion(SQT2_S, SQT2_S, 0, 0)
+    shot.set_quat(Quat(*quaternion.as_float_array(orientation_quat)))
+
+    # Capsule core: the fixed model-space segment along local Z.
+    half_len = LASER_LENGTH * 0.5
+    shot.set_shader(load_glsl_shader("laser.vert", "laser.frag"))
+    shot.set_shader_input("uA", Vec3(0.0, 0.0, -half_len))
+    shot.set_shader_input("uB", Vec3(0.0, 0.0, half_len))
+    shot.set_shader_input("uColor", color)
+    shot.set_shader_input("uCoreRadius", CORE_RADIUS)
+    shot.set_shader_input("uGlowRadius", GLOW_RADIUS)
+    # The view's depth convention, for the depth the shader writes
+    # (world_builder.depth: the world's reversed camera sets it)
+    shot.set_shader_input("uDepthMode", depth_mode_input())
+    # Hidden by the clouds in front of it (cloud_cover.glsl): the scene's
+    # world sets their inputs, none without one (a removed shot drops out)
+    no_cover(shot)
+    scene = getattr(game, "scene", None)
+    if scene is not None:
+        scene.track_translucent(shot)
+
+    # Additive glow (ONE, ONE): order-independent w.r.t. other bolts and the
+    # translucent shields it flies through, so no sorting needed; a cloud
+    # in front hides it through the shader (cloud_cover.glsl).
+    shot.set_attrib(
+        ColorBlendAttrib.make(
+            ColorBlendAttrib.MAdd, ColorBlendAttrib.OOne, ColorBlendAttrib.OOne
+        )
+    )
+    # Seen from any side; self-lit; no depth write (test only, via the
+    # shader's gl_FragDepth) so it never occludes other transparent geometry.
+    shot.set_attrib(CullFaceAttrib.make(CullFaceAttrib.MCullNone))
+    shot.set_light_off()
+    shot.set_depth_write(False)
+    # After the sorted "transparent" bin, and so also after the clouds,
+    # which hide it through the shader where they are in front.
+    shot.set_bin("fixed", 20)
+
+    # The vertex shader expands the unit card to half_size, so give the node
+    # matching bounds or the frustum culler (which only sees the card's own
+    # extent) would clip the bolt at the screen edge.
+    half_size = half_len + 3.0 * GLOW_RADIUS
+    shot.node().set_bounds(BoundingSphere(LPoint3(0, 0, 0), half_size))
+    shot.node().set_final(True)
+
+    return shot
+
+
 class LaserShot(Munition):
     """
     A class for laser shot objects.
@@ -270,78 +358,7 @@ class LaserShot(Munition):
         )
 
     def _build_visual(self, start_position: Point3) -> NodePath:
-        # Camera-facing card; the shader expands it and draws the capsule.
-        cm = CardMaker("laser")
-        cm.set_frame(-1.0, 1.0, -1.0, 1.0)
-        shot = self.game.root_node.attach_new_node(cm.generate())
-
-        # Orient the node so its local +Z runs along the bolt's travel direction.
-        # This is what the swept collision segment (built along local Z in
-        # _attach_collider) relies on; the capsule core is likewise placed along
-        # local Z below. The roll about that axis is irrelevant (the capsule is
-        # axially symmetric and the shader re-faces the card every frame), so the
-        # preset up_hint from the spawn-time camera is only there to pin one.
-        # Headless runs have no camera (no window ever opened); the billboard
-        # orientation is then irrelevant since nothing gets rendered, so any
-        # non-degenerate up_hint works.
-        camera = self.game.app.camera
-        if camera is not None:
-            to_camera_vector = Vec3(
-                *(
-                    self.game.render_origin.to_world(
-                        camera.get_pos(self.game.root_node)
-                    )
-                    - np.asarray(start_position, dtype=float)
-                )
-            )
-        else:
-            to_camera_vector = Vec3(0, 0, 1)
-        orientation_quat = build_axis_billboard_quat(
-            forward=self.speed, up_hint=to_camera_vector
-        ) * np.quaternion(SQT2_S, SQT2_S, 0, 0)
-        shot.set_quat(Quat(*quaternion.as_float_array(orientation_quat)))
-
-        # Capsule core: the fixed model-space segment along local Z.
-        half_len = LASER_LENGTH * 0.5
-        shot.set_shader(load_glsl_shader("laser.vert", "laser.frag"))
-        shot.set_shader_input("uA", Vec3(0.0, 0.0, -half_len))
-        shot.set_shader_input("uB", Vec3(0.0, 0.0, half_len))
-        shot.set_shader_input("uColor", self.color)
-        shot.set_shader_input("uCoreRadius", CORE_RADIUS)
-        shot.set_shader_input("uGlowRadius", GLOW_RADIUS)
-        # The view's depth convention, for the depth the shader writes
-        # (world_builder.depth: the world's reversed camera sets it)
-        shot.set_shader_input("uDepthMode", depth_mode_input())
-        # Hidden by the clouds in front of it (cloud_cover.glsl): the scene's
-        # world sets their inputs, none without one (a removed shot drops out)
-        no_cover(shot)
-        scene = getattr(self.game, "scene", None)
-        if scene is not None:
-            scene.track_translucent(shot)
-
-        # Additive glow (ONE, ONE): order-independent w.r.t. other bolts and the
-        # translucent shields it flies through, so no sorting needed; a cloud
-        # in front hides it through the shader (cloud_cover.glsl).
-        shot.set_attrib(
-            ColorBlendAttrib.make(
-                ColorBlendAttrib.MAdd, ColorBlendAttrib.OOne, ColorBlendAttrib.OOne
-            )
-        )
-        # Seen from any side; self-lit; no depth write (test only, via the
-        # shader's gl_FragDepth) so it never occludes other transparent geometry.
-        shot.set_attrib(CullFaceAttrib.make(CullFaceAttrib.MCullNone))
-        shot.set_light_off()
-        shot.set_depth_write(False)
-        # After the sorted "transparent" bin, and so also after the clouds,
-        # which hide it through the shader where they are in front.
-        shot.set_bin("fixed", 20)
-
-        # The vertex shader expands the unit card to half_size, so give the node
-        # matching bounds or the frustum culler (which only sees the card's own
-        # extent) would clip the bolt at the screen edge.
-        half_size = half_len + 3.0 * GLOW_RADIUS
-        shot.node().set_bounds(BoundingSphere(LPoint3(0, 0, 0), half_size))
-        shot.node().set_final(True)
+        shot = build_laser_visual(self.game, start_position, self.speed, self.color)
 
         # Optional self-cast dynamic light (see EMIT_LASER_LIGHT).
         if EMIT_LASER_LIGHT:

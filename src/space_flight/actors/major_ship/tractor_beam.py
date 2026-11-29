@@ -7,7 +7,7 @@ import numpy as np
 
 from space_flight import EPSILON_TOLERANCE
 from space_flight.actors.major_ship.tracking_mount import TrackingMount
-from space_flight.actors.ship import load_model_configuration
+from space_flight.actors.model_configuration import load_model_configuration
 from space_flight.ai import Personality
 from space_flight.utils import magnitude
 from space_flight.utils.state_machine import Cooldown, StateMachine

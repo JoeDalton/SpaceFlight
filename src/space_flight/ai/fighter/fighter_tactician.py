@@ -237,7 +237,7 @@ class FighterTactician(GenericTactician):
             if launcher.damage_type != ION:
                 hardness_input += float(getattr(target, "health", 0.0))
             hardness = smooth_step_up(
-                hardness_input, scoring["hardness_step"], scoring["hardness_slope"]
+                hardness_input, scoring["hardness_step"], scoring["hardness_width"]
             )
             is_primary = getattr(target, "id", None) in self.primary_target_ids
             value_raw = (
@@ -246,10 +246,10 @@ class FighterTactician(GenericTactician):
                 else 1.0
             )
             value = smooth_step_up(
-                value_raw, scoring["value_step"], scoring["value_slope"]
+                value_raw, scoring["value_step"], scoring["value_width"]
             )
             supply_factor = smooth_step_up(
-                float(launcher.stock), scoring["supply_step"], scoring["supply_slope"]
+                float(launcher.stock), scoring["supply_step"], scoring["supply_width"]
             )
             stationarity = 1.0 - mobility
             worth = hardness * value

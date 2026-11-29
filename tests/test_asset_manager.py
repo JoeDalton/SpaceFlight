@@ -18,6 +18,7 @@ import pytest
 from panda3d.core import ConfigVariableFilename, loadPrcFileData
 
 from space_flight import DATAFILES_PATH
+from space_flight.actors.ship_model import exterior_model_path
 from space_flight.fx.hyperspace_sound import ABORT_SOUND_PATH, JUMP_SOUND_PATH
 from space_flight.global_architecture.asset_manager import (
     COMMON_ASSETS_TO_LOAD,
@@ -153,7 +154,7 @@ def test_copy_3d_model_to_node_copies_rather_than_instances():
 # Flattening models at load
 # ---------------------------
 
-CR90 = DATAFILES_PATH / "models/ships/cr-90/scene.gltf"
+CR90 = exterior_model_path("cr-90")
 TURRET = DATAFILES_PATH / "models/turrets/test/turret.glb"
 
 

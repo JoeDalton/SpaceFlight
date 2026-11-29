@@ -376,23 +376,34 @@ def test_low_pass_filter_array_tau_zero():
 
 
 def test_smooth_step_down_center():
-    x_step = 0.0
-    slope = 10.0
-
-    result = smooth_step_down(0.0, x_step, slope)
-
-    np.testing.assert_allclose(result, 0.5)
+    np.testing.assert_allclose(smooth_step_down(0.0, x_step=0.0, width=10.0), 0.5)
 
 
-def test_smooth_step_down_limits():
-    x_step = 0.0
-    slope = 10.0
+def test_smooth_step_down_is_exactly_1_and_0_beyond_half_a_width():
+    x_step = 3.0
+    width = 10.0
 
-    high = smooth_step_down(10.0, x_step, slope)
-    low = smooth_step_down(-10.0, x_step, slope)
+    low = smooth_step_down(x_step - width / 2 - 1e-9, x_step, width)
+    high = smooth_step_down(x_step + width / 2 + 1e-9, x_step, width)
 
-    assert high < 0.01
-    assert low > 0.99
+    assert low == 1.0
+    assert high == 0.0
+
+
+def test_smooth_step_down_is_the_hermite_spline():
+    x = np.array([-5.0, -2.5, 0.0, 2.5, 5.0])  # a quarter of the width apart
+
+    result = smooth_step_down(x, x_step=0.0, width=10.0)
+
+    np.testing.assert_allclose(result, [1.0, 0.84375, 0.5, 0.15625, 0.0])
+
+
+def test_smooth_step_down_is_monotonic_on_an_array():
+    x = np.linspace(-20.0, 20.0, 400)
+
+    result = smooth_step_down(x, x_step=1.0, width=15.0)
+
+    assert np.all(np.diff(result) <= 0.0)
 
 
 # ---------------------------
@@ -401,21 +412,21 @@ def test_smooth_step_down_limits():
 
 
 def test_smooth_step_up_center():
-    x_step = 0.0
-    slope = 10.0
+    np.testing.assert_allclose(smooth_step_up(0.0, x_step=0.0, width=10.0), 0.5)
 
-    result = smooth_step_up(0.0, x_step, slope)
 
-    np.testing.assert_allclose(result, 0.5)
+def test_smooth_step_up_is_exactly_0_and_1_beyond_half_a_width():
+    assert smooth_step_up(-5.1, x_step=0.0, width=10.0) == 0.0
+    assert smooth_step_up(5.1, x_step=0.0, width=10.0) == 1.0
 
 
 def test_smooth_step_up_complementarity():
     x = np.linspace(-5, 5, 50)
     x_step = 0.0
-    slope = 5.0
+    width = 5.0
 
-    down = smooth_step_down(x, x_step, slope)
-    up = smooth_step_up(x, x_step, slope)
+    down = smooth_step_down(x, x_step, width)
+    up = smooth_step_up(x, x_step, width)
 
     np.testing.assert_allclose(down + up, np.ones_like(x))
 

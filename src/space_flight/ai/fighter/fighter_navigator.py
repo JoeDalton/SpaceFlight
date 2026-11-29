@@ -1066,25 +1066,25 @@ class FighterNavigator(GenericShipNavigator):
         cap_weight = smooth_step_up(
             x=distance_m,
             x_step=self.personality["navigator"]["attack"]["cap_cutoff_distance_m"],
-            slope=self.personality["navigator"]["attack"]["cap_lead_cutoff_slope"],
+            width=self.personality["navigator"]["attack"]["cap_lead_cutoff_width"],
         )
         lead_weight = smooth_step_up(
             x=distance_m,
             x_step=self.personality["navigator"]["attack"][
                 "lead_low_cutoff_distance_m"
             ],
-            slope=self.personality["navigator"]["attack"]["lead_lag_cutoff_slope"],
+            width=self.personality["navigator"]["attack"]["lead_lag_cutoff_width"],
         ) * smooth_step_down(
             x=distance_m,
             x_step=self.personality["navigator"]["attack"][
                 "lead_high_cutoff_distance_m"
             ],
-            slope=self.personality["navigator"]["attack"]["cap_lead_cutoff_slope"],
+            width=self.personality["navigator"]["attack"]["cap_lead_cutoff_width"],
         )
         lag_weight = smooth_step_down(
             x=distance_m,
             x_step=self.personality["navigator"]["attack"]["lag_cutoff_distance_m"],
-            slope=self.personality["navigator"]["attack"]["lead_lag_cutoff_slope"],
+            width=self.personality["navigator"]["attack"]["lead_lag_cutoff_width"],
         )
         return cap_weight, lead_weight, lag_weight
 

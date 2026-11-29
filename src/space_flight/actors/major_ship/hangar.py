@@ -8,7 +8,7 @@ import numpy as np
 import quaternion
 
 from space_flight.actors.major_ship.sub_system import SubSystem
-from space_flight.actors.ship import load_ship_configuration
+from space_flight.actors.model_configuration import load_ship_configuration
 from space_flight.ai.formation import Formation
 from space_flight.utils import project_on_plane
 

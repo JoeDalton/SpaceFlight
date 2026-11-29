@@ -24,7 +24,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 
-from space_flight.actors.ship import load_ship_configuration
+from space_flight.actors.model_configuration import load_ship_configuration
 from space_flight.weapons import DAMAGE_TYPES, PHYSICAL
 from space_flight.weapons.ordnance_launcher import load_ordnance_configuration
 

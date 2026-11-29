@@ -6,7 +6,7 @@ from dataclasses import replace
 
 import pytest
 
-from space_flight.actors.ship import load_ship_configuration
+from space_flight.actors.model_configuration import load_ship_configuration
 from space_flight.weapons import ION, PHYSICAL
 from space_flight.weapons.loadout import Loadout, default_loadout
 
