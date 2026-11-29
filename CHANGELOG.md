@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Ship orientation breaking when there is a spike in frame cost #191
 - TIE/ln size #201
+- 3D SFX of terrain and target hits #192
 
 
 ## [0.7.0] - 2026-11-28
