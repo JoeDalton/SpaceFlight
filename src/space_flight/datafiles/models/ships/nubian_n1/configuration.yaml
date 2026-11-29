@@ -5,7 +5,7 @@ max_thrust_n: 20000
 brake_factor_nspm: 70
 max_pitch_rate_degps: 65
 max_yaw_rate_degps: 35
-max_roll_rate_degps: 155
+max_roll_rate_degps: 180
 drag_coefficient: 0.1
 lift_coefficient_slope_pdeg: 0.1
 lateral_lift_coefficient_slope_pdeg: 0.05
