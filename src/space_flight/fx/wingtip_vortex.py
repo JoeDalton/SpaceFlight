@@ -32,7 +32,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 
 from space_flight.fx.ribbon_trail import RibbonStyle, RibbonTrail
-from space_flight.utils import smoothstep
+from space_flight.utils import smooth_step_up
 
 if TYPE_CHECKING:
     from space_flight.game.flight_state import FlightState
@@ -88,8 +88,10 @@ def turn_intensity(angle_of_attack_deg: float) -> float:
     :param angle_of_attack_deg: The ship's angle of attack, degrees
     :return: 0 (a gentle turn) to 1 (a hard one)
     """
-    return smoothstep(
-        (abs(angle_of_attack_deg) - AOA_MIN_DEG) / (AOA_FULL_DEG - AOA_MIN_DEG)
+    return smooth_step_up(
+        x=abs(angle_of_attack_deg),
+        x_step=(AOA_MIN_DEG + AOA_FULL_DEG) / 2,
+        width=AOA_FULL_DEG - AOA_MIN_DEG,
     )
 
 

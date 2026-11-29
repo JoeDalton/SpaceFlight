@@ -92,11 +92,11 @@ class Personality:
             # ordnance. (Ramps use smooth_step_up.)
             "heavy_ordnance_scoring": {
                 "hardness_step": 5000.0,  # health+shield read as "hard" beyond this
-                "hardness_slope": 0.005,
+                "hardness_width": 1420.0,
                 "value_step": 3.0,  # on the primary-target multiplier (1 vs 5)
-                "value_slope": 1.0,
+                "value_width": 7.1,
                 "supply_step": 2.0,  # stock left for a strong supply factor
-                "supply_slope": 1.0,
+                "supply_width": 7.1,
                 "gun_base": 0.3,  # guns are always somewhat suitable
                 "gun_soft": 0.7,  # ...and great against soft targets
                 "ordnance_scale": 1.5,  # overall heavy ordnance eagerness
@@ -130,7 +130,7 @@ class Personality:
             "speeding": {"speed_mps": 2000.0},
             "formation": {
                 "ideal_distance_m": 300.0,
-                "speed_distance_slope": 0.01,
+                "speed_distance_width": 710.0,
                 "collision_avoidance_contribution_factor": 0.015,
             },
             "fire": {
@@ -161,10 +161,10 @@ class Personality:
                 "lead_high_cutoff_distance_m": 350.0,
                 "lead_low_cutoff_distance_m": 100.0,
                 "lag_cutoff_distance_m": 150.0,
-                "lead_lag_cutoff_slope": 0.02,
-                "cap_lead_cutoff_slope": 0.04,
+                "lead_lag_cutoff_width": 355.0,
+                "cap_lead_cutoff_width": 177.5,
                 "ideal_distance_m": 200.0,
-                "speed_distance_slope": 0.01,
+                "speed_distance_width": 710.0,
                 # Never slow below this fraction of the ship's max_speed_mps when
                 # pursuing; the floor also caps collision avoidance's slowdown
                 # (avoidance still steers) when minimum_speed_overrides_avoidance
@@ -330,7 +330,7 @@ class Personality:
             "speeding": {"speed_mps": 2000.0},
             "formation": {
                 "ideal_distance_m": 300.0,
-                "speed_distance_slope": 0.01,
+                "speed_distance_width": 710.0,
                 "collision_avoidance_contribution_factor": 0.015,
             },
             # Orbit (see MajorShipNavigator.orbit_target)

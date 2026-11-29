@@ -121,15 +121,6 @@ def clamp(value: float, minimum: float, maximum: float) -> float:
     return min(max(value, minimum), maximum)
 
 
-def smoothstep(x: float) -> float:
-    """
-    :return: The Hermite ease of x clamped to [0, 1]: 0 at 0, 1 at 1, flat at both
-        ends (GLSL's smoothstep(0, 1, x))
-    """
-    x = clamp(x, 0.0, 1.0)
-    return x * x * (3.0 - 2.0 * x)
-
-
 def project_on_plane(vector: np.ndarray, normal: np.ndarray) -> np.ndarray:
     """
     :param vector: A vector
@@ -195,31 +186,34 @@ def low_pass_filter_first_order(
 
 
 def smooth_step_down(
-    x: Union[float, np.ndarray], x_step: float, slope: float
+    x: Union[float, np.ndarray], x_step: float, width: float
 ) -> Union[float, np.ndarray]:
     """
-    A smooth step down function of R => ]0,1[
+    A smooth step down function of R => [0,1]: a Hermite spline (GLSL's
+    smoothstep reversed), exactly 1 below ``x_step - width / 2`` and exactly 0
+    above ``x_step + width / 2``, 0.5 at ``x_step``.
 
     :param x: The values at which the function is evaluated
-    :param x_step: The cutoff abscissa
-    :param slope: The descending slope at the abscissa (>0)
+    :param x_step: The abscissa of the step's middle
+    :param width: The length over which it goes from 1 to 0 (>0)
     :return: f(x)
     """
-    return 0.5 * (1.0 - np.tanh(0.5 * slope * (x - x_step)))
+    t = np.clip((x - x_step) / width + 0.5, 0.0, 1.0)
+    return 1.0 - t * t * (3.0 - 2.0 * t)
 
 
 def smooth_step_up(
-    x: Union[float, np.ndarray], x_step: float, slope: float
+    x: Union[float, np.ndarray], x_step: float, width: float
 ) -> Union[float, np.ndarray]:
     """
-    A smooth step up function of R => ]0,1[
+    A smooth step up function of R => [0,1]
 
     :param x: The values at which the function is evaluated
-    :param x_step: The cutoff abscissa
-    :param slope: The ascending slope at the abscissa (>0)
+    :param x_step: The abscissa of the step's middle
+    :param width: The length over which it goes from 0 to 1 (>0)
     :return: f(x)
     """
-    return 1.0 - smooth_step_down(x=x, x_step=x_step, slope=slope)
+    return 1.0 - smooth_step_down(x=x, x_step=x_step, width=width)
 
 
 def sample_unit_sphere() -> np.ndarray:

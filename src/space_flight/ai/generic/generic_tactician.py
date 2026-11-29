@@ -130,7 +130,7 @@ class GenericTactician:
         distance_scores = smooth_step_down(
             x=distances,
             x_step=self.personality["tactician"]["prey_cutoff_distance"],
-            slope=0.01,
+            width=710.0,
         )
 
         # Forwardness contribution
@@ -160,7 +160,7 @@ class GenericTactician:
         distance_scores = smooth_step_down(
             x=distances,
             x_step=self.personality["tactician"]["hunter_cutoff_distance"],
-            slope=0.01,
+            width=710.0,
         )
 
         # Forwardness contribution

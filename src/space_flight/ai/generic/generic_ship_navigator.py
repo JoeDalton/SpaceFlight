@@ -479,7 +479,7 @@ class GenericShipNavigator(GenericNavigator):
             - smooth_step_down(
                 x=distance_m,
                 x_step=self.personality["navigator"][intent]["ideal_distance_m"],
-                slope=self.personality["navigator"][intent]["speed_distance_slope"],
+                width=self.personality["navigator"][intent]["speed_distance_width"],
             )
         )
         return distance_contribution_mps
