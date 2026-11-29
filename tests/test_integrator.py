@@ -42,14 +42,6 @@ def ig():
     return Integrator(game=MockGame(dt=0.1), max_state_size=100)
 
 
-@pytest.fixture
-def ig_debug():
-    """
-    Unused: Integrator has no debug parameter, so this fixture would raise.
-    """
-    return Integrator(game=MockGame(dt=0.1), max_state_size=100, debug=True)
-
-
 # ------------------------------------------------------------------
 # Helpers
 # ------------------------------------------------------------------
