@@ -666,7 +666,34 @@ def test_trail_points_expire_after_the_trail_duration(game):
     step(game, int(3 * TRAIL_DURATION_S / DT_S))
 
     now = game.game_time.get_current_time()
-    assert all(now - t < TRAIL_DURATION_S for t, _ in trail.points)
+    assert all(now - p.time < TRAIL_DURATION_S for p in trail.points)
+
+
+def test_trail_points_keep_the_emission_they_were_recorded_with(game):
+    trail = launch(game, "rocket").trail
+    step(game, 10)
+    trail.emission = 0.25
+    step(game, 10)
+
+    emissions = [p.emission for p in trail.points]
+    assert emissions[0] == 1.0
+    assert emissions[-1] == 0.25
+    # Brightness in the vertex data follows each point's own emission
+    points = list(trail.points)
+    now = game.game_time.get_current_time()
+    out = trail._build_vertices(points, now)
+    alphas = out[0 : 2 * len(points) : 2, 8]
+    style = trail.style
+    expected = np.array(
+        [
+            trail.brightness
+            * p.emission
+            * np.clip(1.0 - (now - p.time) / style.duration_s, 0.0, 1.0)
+            ** style.fade_power
+            for p in points
+        ]
+    )
+    np.testing.assert_allclose(alphas, expected, rtol=1e-5, atol=1e-7)
 
 
 def test_flare_streams_sparks_at_the_configured_rate(game):
@@ -746,5 +773,5 @@ def test_trail_does_not_duplicate_its_head_onto_a_recorded_point(game):
     step(game, 30)
 
     for points in captured:
-        for (_, a), (_, b) in zip(points, points[1:]):
-            assert np.linalg.norm(a - b) > 1e-6
+        for a, b in zip(points, points[1:]):
+            assert np.linalg.norm(a.position - b.position) > 1e-6
