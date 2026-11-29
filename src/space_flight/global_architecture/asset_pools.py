@@ -130,9 +130,8 @@ class SoundPool:
             # would mark all sounds in use as soon as one was taken.
             if id(sound) not in self.in_use:
                 self.in_use.add(id(sound))
-                if randomize_pitch:
-                    # Randomize the pitch for variety
-                    sound.setPlayRate(random.uniform(0.9, 1.1))
+                # The rate stays on a pooled sound: reset it when not randomized
+                sound.setPlayRate(random.uniform(0.9, 1.1) if randomize_pitch else 1.0)
                 return sound
         LOGGER.error("No sound ready to play in pool: ")
         raise RuntimeError("No sound ready to play")

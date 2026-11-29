@@ -10,6 +10,10 @@ from direct.task import Task
 from panda3d.core import AudioManager, AudioSound, NodePath, VBase3
 
 from space_flight import DATAFILES_PATH
+from space_flight.fx.impact_gain import (
+    REFERENCE_DISTANCE_M,
+    impact_volume_correction,
+)
 from space_flight.global_architecture.asset_pools import SoundPool
 from space_flight.utils import magnitude
 
@@ -21,13 +25,10 @@ if TYPE_CHECKING:
 
 LOGGER = logging.getLogger()
 
-SOUND_VOLUME_REFERENCE_DISTANCE_M = 500
-MAX_SOUND_DISTANCE_M = 2000
-
 SFX_MAX_SOUND_DURATION_S = 5
 
 # Balance
-TERRAIN_HIT_SOUND_MULTIPLIER = 0.01
+TERRAIN_HIT_SOUND_MULTIPLIER = 0.2
 TARGET_HIT_SOUND_MULTIPLIER = 0.5
 PLAYER_HIT_SOUND_MULTIPLIER = 1.0
 # Cannon-fire volume for the player's own guns vs everyone else's.
@@ -37,6 +38,11 @@ NPC_CANNON_FIRE_VOLUME = 3.0
 # the player): the player's own shots vs an NPC's.
 PLAYER_DISTANT_IMPACT_VOLUME = 1.0
 NPC_DISTANT_IMPACT_VOLUME = 0.2
+# Gameplay trick: how much louder than physics far impacts are (0 = physical,
+# see impact_gain)
+DISTANT_IMPACT_BOOST = 0.0
+# Panda's own min distance of a 3D sound (m): OpenAL attenuates it from there
+DEFAULT_3D_MIN_DISTANCE_M = 1.0
 
 # Distances are in metres (OpenAL's speed of sound is 343.3 * this, in units/s)
 DISTANCE_FACTOR = 1.0
@@ -223,6 +229,7 @@ class SFX:
         randomize_pitch: bool,
         node: NodePath | None = None,
         velocity_source: Pawn | SubSystem | None = None,
+        min_distance_m: float = DEFAULT_3D_MIN_DISTANCE_M,
     ):
         """
         Draw a sound from a pool, play it, and schedule its release back to the
@@ -236,9 +243,19 @@ class SFX:
         :param node: The node to attach the 3D sound to, or None to play it as is
         :param velocity_source: Object whose ``speed`` drives the Doppler shift
             of an attached sound (see :meth:`attach_sound`), or None
+        :param min_distance_m: For an attached sound, the distance up to which
+            OpenAL does not attenuate it (set on every play: a pooled sound
+            keeps it, and pools are shared)
         """
-        sound = sound_pool.get_sound(randomize_pitch=randomize_pitch)
+        try:
+            sound = sound_pool.get_sound(randomize_pitch=randomize_pitch)
+        except RuntimeError:
+            # Every sound of the pool is playing: skip this one rather than
+            # abort the caller (a collision handler)
+            LOGGER.warning("Sound skipped, pool exhausted: %s", release_name)
+            return
         if node is not None:
+            sound.set3dMinDistance(min_distance_m)
             self.attach_sound(sound, node, velocity_source=velocity_source)
         sound.setVolume(volume)
         sound.play()
@@ -250,17 +267,23 @@ class SFX:
         )
 
     def _temp_sound_node(
-        self, game: FlightState, relative_hit_point: np.ndarray
+        self,
+        game: FlightState,
+        relative_hit_point: np.ndarray,
+        parent: NodePath | None = None,
     ) -> NodePath:
         """
         Create an ad-hoc dummy node to place a sound, removed in the near future
 
         :param game: The game object (its delayed methods remove the node)
         :param relative_hit_point: The node position relative to the player,
-            applied in the camera's frame (the node is parented to it)
+            applied in the parent's frame
+        :param parent: The node to parent it to, or None for the camera
         :return: The dummy node
         """
-        dummy_node = self.app.camera.attachNewNode("player_hit_sound_node")
+        if parent is None:
+            parent = self.app.camera
+        dummy_node = parent.attachNewNode("player_hit_sound_node")
         dummy_node.setPos(*relative_hit_point)
         game.delayed_methods.do_method_later(
             delay_s=SFX_MAX_SOUND_DURATION_S,
@@ -291,12 +314,12 @@ class SFX:
             pattern="*.ogg",
         )
         self.distant_target_hit_sound_pool = self.app.asset_manager.get_asset(
-            asset_type="sound",
+            asset_type="3d_sound",
             path=DATAFILES_PATH / "sounds/impacts/laser_distant_on_target",
             pattern="*.wav",
         )
         self.terrain_hit_sound_pool = self.app.asset_manager.get_asset(
-            asset_type="sound",
+            asset_type="3d_sound",
             path=DATAFILES_PATH / "sounds/impacts/laser_distant_on_rock",
             pattern="*.wav",
         )
@@ -310,7 +333,9 @@ class SFX:
         is_player: bool = False,
     ):
         """
-        Play an impact sound where the impact took place
+        Play an impact sound where the impact took place, in 3D: OpenAL
+        attenuates it with the distance, physically, and its volume adds the
+        gameplay boost and the fade to silence (see :func:`impact_gain`)
 
         TODO: add pitch randomness for variation ?
 
@@ -325,13 +350,13 @@ class SFX:
         # No one to hear it, and no camera to hang a 3D sound off of, headless.
         if game.headless:
             return
-        # Set the volume according to the distance from the impact to the player
-        impact_distance = magnitude(hit_pos - player_ship_pos)
-
-        # Ignore distant events
-        if impact_distance > MAX_SOUND_DISTANCE_M:
+        relative_hit_point = np.asarray(hit_pos) - np.asarray(player_ship_pos)
+        correction = impact_volume_correction(
+            magnitude(relative_hit_point), distant_boost=DISTANT_IMPACT_BOOST
+        )
+        # Silent past the max distance
+        if correction <= 0.0:
             return
-        volume = (SOUND_VOLUME_REFERENCE_DISTANCE_M / impact_distance) ** 2
 
         # Choose the right pool of sounds
         if impact_type == "target":
@@ -346,12 +371,18 @@ class SFX:
             PLAYER_DISTANT_IMPACT_VOLUME if is_player else NPC_DISTANT_IMPACT_VOLUME
         )
 
+        # Render's origin is on the player (see RenderOrigin) and its axes are
+        # the world's: the hit's position relative to the player is its
+        # position in render
+        node = self._temp_sound_node(game, relative_hit_point, parent=self.app.render)
         self._play_pooled(
             game,
             sound_pool,
-            volume=volume * multiplier * shooter_multiplier,
+            volume=correction * multiplier * shooter_multiplier,
             release_name="Release distant impact sound",
             randomize_pitch=False,
+            node=node,
+            min_distance_m=REFERENCE_DISTANCE_M,
         )
 
     def tractor_beam_grab(self, game: FlightState):
