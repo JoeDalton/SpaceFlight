@@ -103,14 +103,14 @@ def test_without_keep_outs_the_routes_would_meet_rocks():
 
 def test_route_keep_outs():
     legs = route_keep_outs([[0, 0, 0], [100, 0, 0], [100, 100, 0]], 50.0, loop=True)
-    assert [(k.centre, k.end) for k in legs] == [
+    assert [(k.centre_m, k.end_m) for k in legs] == [
         ((0.0, 0.0, 0.0), (100.0, 0.0, 0.0)),
         ((100.0, 0.0, 0.0), (100.0, 100.0, 0.0)),
         ((100.0, 100.0, 0.0), (0.0, 0.0, 0.0)),
     ]
-    assert all(k.radius == 50.0 for k in legs)
+    assert all(k.radius_m == 50.0 for k in legs)
     (ball,) = route_keep_outs([[1, 2, 3]], 10.0)
-    assert ball.centre == (1.0, 2.0, 3.0) and ball.end is None
+    assert ball.centre_m == (1.0, 2.0, 3.0) and ball.end_m is None
 
 
 # ---------------------------------------------------------------------------
@@ -205,13 +205,16 @@ def test_every_space_scene_loads_its_world_file(monkeypatch, kind, name):
 
 
 def test_the_space_world_files_are_what_the_scenes_were():
-    """Without a body; the debug scene has no field, Missions 1 and 2's is
-    dense and clumped under a sky, the Dev level's sparse, under no sky."""
+    """Without a body but their far sun (a star, no terrain); the debug
+    scene has no field, Missions 1 and 2's is dense and clumped under a sky,
+    the Dev level's sparse, under no sky."""
     debug, asteroids, lava = (
         parse_world(kind.WORLD_PATH)
         for kind in (SceneDebug, SceneAsteroids, SceneLavaPlanet)
     )
-    assert debug.bodies == asteroids.bodies == lava.bodies == ()
+    for world in (debug, asteroids, lava):
+        assert [body.name for body in world.bodies] == ["sun"]
+        assert world.bodies[0].spec is None and world.bodies[0].star is not None
     assert debug.fields == ()
     assert [field.name for field in asteroids.fields] == [SceneAsteroids.FIELD]
     assert [field.name for field in lava.fields] == [SceneLavaPlanet.FIELD]
@@ -392,7 +395,7 @@ def test_the_field_is_solid_to_a_laser(spaceflight_app):
             if not field.loading:
                 break
         assert not field.loading
-        rocks = field.population.rocks[field.collision._registered]
+        rocks = field.collision.registered
         rock = rocks[np.argmin(np.linalg.norm(rocks["centre"], axis=1))]
         # The camera, the player and render's origin at the world's origin
         start = rock["centre"] + np.array([0.0, 0.0, 2.0 * rock["radius"]])

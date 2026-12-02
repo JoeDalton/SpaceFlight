@@ -86,7 +86,7 @@ def route_keep_outs(
     legs = list(zip(points, points[1:]))
     if loop:
         legs.append((points[-1], points[0]))
-    return [KeepOut(a, radius, end=b) for a, b in legs]
+    return [KeepOut(a, radius, end_m=b) for a, b in legs]
 
 
 def clear_position(game: FlightState, position: Sequence[float], radius: float):

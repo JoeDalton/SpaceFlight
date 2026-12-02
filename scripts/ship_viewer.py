@@ -53,7 +53,7 @@ from panda3d.core import (
     TransparencyAttrib,
     Vec3,
 )
-from world_builder.world import SunLook, World
+from world_builder.world import World
 from world_builder.world_file import parse_world
 
 from space_flight.actors.model_configuration import load_ship_configuration
@@ -420,12 +420,21 @@ class ShipViewer(ShowBase):
             planet,
             clouds=None,
             ocean=None,
-            position=(0.0, 0.0, -(planet.spec.radius + WORLD_ALTITUDE_M)),
+            position_m=(0.0, 0.0, -(planet.spec.radius_m + WORLD_ALTITUDE_M)),
+        )
+        # The world's star, as far from the planet as in the file, toward
+        # WORLD_SUN_DIRECTION
+        star = next(body for body in spec.bodies if body.star is not None)
+        home = next(body for body in spec.bodies if body.name == WORLD_BODY)
+        distance = float(np.linalg.norm(np.subtract(star.position_m, home.position_m)))
+        toward = np.asarray(WORLD_SUN_DIRECTION, dtype=np.float64)
+        toward /= np.linalg.norm(toward)
+        star = dataclasses.replace(
+            star, position_m=tuple(np.asarray(planet.position_m) + toward * distance)
         )
         world = World(
             self,
-            [planet],
-            sun=SunLook(direction=WORLD_SUN_DIRECTION),
+            [planet, star],
             sky=spec.sky,
             settings=self.graphics_settings.world_settings(),
             light_scale=SceneSolarSystem.LIGHT_SCALE,

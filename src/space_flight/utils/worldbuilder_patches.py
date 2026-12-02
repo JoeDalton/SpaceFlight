@@ -35,9 +35,9 @@ def air_density(self: World, point_world: ArrayLike) -> float:
         return 0.0
     params = self.atmospheres.params(body.atmosphere)
     altitude_m = self.altitude_at(point, generate=False)
-    if altitude_m >= params.height:
+    if altitude_m >= params.height_m:
         return 0.0
-    return math.exp(-altitude_m / params.rayleigh_height)
+    return math.exp(-altitude_m / params.rayleigh_height_m)
 
 
 def apply() -> None:

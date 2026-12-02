@@ -1,22 +1,21 @@
 # An airless sand moon: no atmosphere, clouds or sea (null), only starlight.
-planet:
-  name: moon
-  seed: 7
-  radius: 200000.0
-  reference_lat: 42.0
-  reference_lon: 10.0
-  has_ocean: false
-  has_vegetation: false
-  has_clouds: true
-  day_length_h: 6.0
-  stratification: 100.0
-  elevation:
-    warp_wavelength: 70000.0
-    warp_amplitude: 4200.0
-    continent_wavelength: 380000.0
-    continent_octaves: 5
-    ocean_fraction: 0.4
-    continent_curve:
+radius_m: 200000.0                # its radius, metres (its terrain's too)
+terrain:                          # its terrain (PlanetSpec); null: none (a star)
+  name: moon                      # preset name, for display
+  seed: 7                         # noise seed; each seed is a different planet
+  reference_lat_deg: 42.0         # latitude of the reference point (where the world files' hand-made content is placed)
+  reference_lon_deg: 10.0         # its longitude, degrees
+  has_ocean: false                # whether sea level holds water: beaches, a drawn sea surface
+  has_vegetation: false           # false for a barren world (no grass, no forest)
+  day_length_h: 6.0               # sidereal rotation period, hours: with the radius it sets the weather's scales (Scales)
+  stratification_mps: 100.0       # buoyancy frequency times tropopause height N*H, m/s (100 on Earth)
+  elevation:                      # the relief (ElevationParams); planetary-scale lengths for a reference radius, scaled
+    warp_wavelength_m: 70000.0    # the domain warp bending every field (scaled), its size
+    warp_amplitude_m: 4200.0      # how far it bends them (scaled; amplitude / wavelength near 0.06, or folds)
+    continent_wavelength_m: 380000.0  # the continents' size (scaled)
+    continent_octaves: 5          # their fractal detail (fbm octaves)
+    ocean_fraction: 0.4           # the share of the surface under the sea
+    continent_curve:              # (c, metres) control points mapping the continental field
     - [-1.0, -5500.0]
     - [-0.35, -4200.0]
     - [-0.12, -2000.0]
@@ -26,55 +25,55 @@ planet:
     - [0.15, 180.0]
     - [0.35, 700.0]
     - [1.0, 1800.0]
-    mountain_wavelength: 40000.0
-    mountain_octaves: 8
-    mountain_height: 4800.0
-    mountain_mask_wavelength: 140000.0
-    mountain_coverage: -0.1
-    plates: 0
-    plate_warp_wavelength: 500000.0
-    plate_warp_amplitude: 30000.0
-    belt_width: 80000.0
-    plate_crust: 0.2
-    plate_uplift: 0.15
-    ridge_height: 1200.0
-    rift_depth: 500.0
-    character_wavelength: 250000.0
-    coast_wavelength: 200000.0
-    dunes: false
-    dune_scale: 1.0
-    dune_height: 200.0
-    tablelands: false
-    table_region_wavelength: 320000.0
-    stage_wavelength: 120000.0
-    table_cell: 4000.0
-    spire_cell: 1200.0
-    stack_height: [200.0, 700.0]
-    table_top_relief: 25.0
-    hills_wavelength: 14000.0
-    hills_octaves: 5
-    hills_height: 260.0
-    detail_wavelength: 900.0
-    detail_octaves: 8
-    detail_height: 30.0
-    feature_scale: null
-  climate:
-    temperature_mean: 30.0
-    temperature_spread: 0.0
-    temperature_latitude: 0.0
-    lapse_rate: 0.0
-    humidity_mean: 0.0
-    humidity_spread: 0.0
-    temperature_wavelength: 140000.0
-    temperature_octaves: 4
-    humidity_wavelength: 105000.0
-    humidity_octaves: 4
-  stamps: []
-  paints: []
-  density_paints: []
-mass: 7.35e+22
-atmosphere: null
-clouds: null
-ocean: null
-ambient: [0.025, 0.025, 0.03]
-exposure: 0.9
+    mountain_wavelength_m: 40000.0  # the ranges' ridge size (scaled)
+    mountain_octaves: 8           # their fractal detail (fbm octaves)
+    mountain_height_m: 4800.0     # height of the tallest crests
+    mountain_mask_wavelength_m: 140000.0  # at least ~3x the mountain wavelength, or a range is a single ridge
+    mountain_coverage: -0.1       # raises (positive) or lowers the share of land that is mountain range
+    plates: 0                     # tectonic plates (plates); 0 = none, the ranges then come from the noise mask alone
+    plate_warp_wavelength_m: 500000.0  # the warp bending plate edges (scaled); keep the ratio near 0.06
+    plate_warp_amplitude_m: 30000.0  # how far it bends them (scaled; amplitude / wavelength near 0.06)
+    belt_width_m: 80000.0         # half-width of the belt along a plate boundary
+    plate_crust: 0.2              # pull of each plate's crust on the continental field, so that some coasts follow plate edges
+    plate_uplift: 0.15            # rise of the continental field along closing plate edges
+    ridge_height_m: 1200.0        # mid-ocean ridge height and rift valley depth where plates open, metres
+    rift_depth_m: 500.0           # the rift valley's depth where plates open, metres
+    character_wavelength_m: 250000.0  # size of the regions of plains or rough country (scaled)
+    coast_wavelength_m: 200000.0  # size of the stretches of smooth or rugged coast (scaled)
+    dunes: false                  # desert landforms on arid land (landforms); each costs only where it is
+    dune_scale: 1.0               # dune size, times Sandastray's (layers 42 m to 1.4 km), and height scale
+    dune_height_m: 200.0          # the dunes' height scale, metres (200: 100-150 m trough to crest)
+    tablelands: false             # tablelands in some regions of the arid uplands
+    table_region_wavelength_m: 320000.0  # size of the regions that are tablelands or not (scaled)
+    stage_wavelength_m: 120000.0  # the size of the regions of one erosion stage and one height (scaled)
+    table_cell_m: 4000.0          # the tables' size, metres
+    spire_cell_m: 1200.0          # the spires' spacing, metres
+    stack_height_m: [200.0, 700.0]  # the tables' height above their valleys, metres, from region to region
+    table_top_relief_m: 25.0      # gentle hills on the tables' tops, metres
+    hills_wavelength_m: 14000.0   # the hills' size, metres (not scaled)
+    hills_octaves: 5              # their fractal detail (fbm octaves)
+    hills_height_m: 260.0         # their height, metres
+    detail_wavelength_m: 900.0    # the small relief's size, metres (not scaled)
+    detail_octaves: 8             # its fractal detail (fbm octaves)
+    detail_height_m: 30.0         # its height, metres
+    feature_scale: null           # multiplier of the planetary-scale lengths; null = radius / REFERENCE_RADIUS_M
+  climate:                        # the climate's bias (ClimateParams): temperatures in C, humidity in [0, 1]
+    temperature_mean_c: 30.0      # sea-level temperature, planet mean
+    temperature_spread_c: 0.0     # amplitude of the regional variation
+    temperature_latitude_c: 0.0   # equator-to-pole contrast
+    lapse_rate_c_per_m: 0.0       # cooling per metre of altitude (6.5 C/km on Earth); this alone is what puts snow on peaks
+    humidity_mean: 0.0            # planet mean humidity
+    humidity_spread: 0.0          # amplitude of the regional variation
+    temperature_wavelength_m: 140000.0  # size of the regional temperature patches, metres
+    temperature_octaves: 4        # the temperature field's detail (fbm octaves)
+    humidity_wavelength_m: 105000.0  # same for humidity
+    humidity_octaves: 4           # the humidity field's detail (fbm octaves)
+  stamps: []                      # hand-made heightmaps (Stamp), in order
+  paints: []                      # biome paint masks (Paint), in order
+  density_paints: []              # vegetation density paint masks (DensityPaint), in order, over the procedural density
+mass_kg: 7.35e+22                 # kg (or density)
+atmosphere: null                  # its air; null = airless (needs terrain)
+clouds: null                      # its planet clouds; null = none (needs air)
+ocean: null                       # its sea's near look; null = the terrain draws its sea as flat water only
+ambient: [0.025, 0.025, 0.03]     # the sky light on its ground, linear: the sky's with air, next to nothing without
+exposure: 0.9                     # its terrain's exposure (shared tonemap)

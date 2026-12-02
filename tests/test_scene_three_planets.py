@@ -56,10 +56,18 @@ def test_scene_factory_knows_the_solar_system():
 
 def test_the_world_file_is_the_solar_system():
     """The home planet with its air, clouds and sea, its airless moon, an ice
-    planet and its ring: all defined by the file."""
+    planet and its ring, and the Sun (a body without terrain, with a star
+    block): all defined by the file."""
     world = parse_world(SceneSolarSystem.WORLD_PATH)
-    planet, moon = world.bodies
-    assert [planet.name, moon.name] == ["planet", "moon"]
+    planet, moon, ice, sun = world.bodies
+    assert [planet.name, moon.name, ice.name, sun.name] == [
+        "planet",
+        "moon",
+        "ice",
+        "sun",
+    ]
+    assert sun.spec is None and sun.star is not None
+    assert [field.name for field in world.fields] == ["ring"]
     assert planet.atmosphere is not None
     assert planet.clouds is not None and planet.clouds.cirrus is not None
     assert planet.ocean is not None and planet.spec.has_ocean
@@ -74,7 +82,14 @@ def test_the_world_file_brings_every_file_it_needs():
     text = "".join(path.read_text() for path in folder.glob("*.yaml"))
     linked = set(re.findall(r"file:\s*([\w.]+\.yaml)", text))
     images = set(re.findall(r"(?:heightmap|mask):\s*(\S+\.png)", text))
-    assert linked >= {"kerbin.yaml", "moon.yaml", "ice.yaml", "ring.yaml", "sky.yaml"}
+    assert linked >= {
+        "planet.yaml",
+        "moon.yaml",
+        "ice.yaml",
+        "sun.yaml",
+        "ring.yaml",
+        "sky.yaml",
+    }
     assert images
     for name in linked | images:
         assert (folder / name).is_file(), name
@@ -85,8 +100,8 @@ def test_the_level_frame_is_the_planets():
     file puts it."""
     planet = parse_world(SceneSolarSystem.WORLD_PATH).bodies[0]
     frame = SceneSolarSystem.level_frame()
-    assert frame.radius == planet.spec.radius
-    assert frame.centre == pytest.approx(planet.position)
+    assert frame.radius == planet.spec.radius_m
+    assert frame.centre == pytest.approx(planet.position_m)
     reference = frame.position(0, 0, 0)
     assert np.linalg.norm(reference - frame.centre) == pytest.approx(frame.radius)
     assert SceneSolarSystem(game=None).default_up_direction == pytest.approx(frame.up)
@@ -291,7 +306,7 @@ def test_mission3_starts_clear_of_the_ground():
     points = _mission3_points()
     # World frame -> planet frame
     planet_points = points - scenes_frame.centre
-    altitude = np.linalg.norm(planet_points, axis=1) - spec.radius
+    altitude = np.linalg.norm(planet_points, axis=1) - spec.radius_m
     ground = query.height_at(planet_points)
     assert (altitude - ground).min() > MISSION3_CLEARANCE_M
 
@@ -318,7 +333,7 @@ def test_planet_terrain_is_solid_to_a_laser(spaceflight_app):
     native = pytest.importorskip("world_builder.terrain.native")
     planet = parse_world(SceneSolarSystem.WORLD_PATH).bodies[0]
     bare = BodyLook(
-        planet.name, planet.spec, position=planet.position, mass=planet.mass
+        planet.name, planet.spec, position_m=planet.position_m, mass_kg=planet.mass_kg
     )
     try:
         world = World(

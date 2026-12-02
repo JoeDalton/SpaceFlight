@@ -15,6 +15,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Reorganized data to avoid duplications and hardcoding of config parameters #201
+- Prepared compatibility for WorldBuilder 0.8.0
+- World files follow WorldBuilder's consistency pass: the sun is its own body file (`is_star: true`, one `radius_m`), every key names its unit (`position_m`, `mass_kg`, `radius_m`, ...), ranges are lists (`range: [lo, hi]`), `terrain:` and `auto_exposure:` keys, "color"; every parameter commented. Keep-outs, the ship viewer and the air density read the new names
 
 ### Fixed
 

@@ -24,7 +24,7 @@ def _world(atmosphere, altitude_m):
     world.bodies = [body]
     world.nearest = lambda point: body
     world.atmospheres = SimpleNamespace(
-        params=lambda index: SimpleNamespace(height=TOP_M, rayleigh_height=SCALE_M)
+        params=lambda index: SimpleNamespace(height_m=TOP_M, rayleigh_height_m=SCALE_M)
     )
     world.altitude_at = lambda point, generate=False: altitude_m
     return world

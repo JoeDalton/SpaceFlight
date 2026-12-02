@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING
 
 from space_flight.game.levels import mission3_level as mission3
 from space_flight.game.levels.common import build_upfront
+from space_flight.game.scenario import WaveSpec
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -20,6 +21,20 @@ if TYPE_CHECKING:
 # Mission 3's start point over the home planet, flying level to the north
 PLAYER_POSITION = mission3.PLAYER_POSITION
 PLAYER_ORIENTATION = mission3.PLAYER_ORIENTATION
+
+
+# The player's squadron: it drops in behind the player, then follows its lead,
+# through its local warps too (see WarpEscort)
+PLAYER_SQUADRON = WaveSpec(
+    name="player_squadron",
+    ship_model="nubian_n1",
+    size=4,
+    bot_type="fighter",
+    team=1,
+    spawn_point=PLAYER_POSITION,
+    spawn_orientation=PLAYER_ORIENTATION,
+    formation="arrowhead",
+)
 
 
 def build_free_flight_upfront(game: FlightState):
@@ -54,3 +69,8 @@ def free_flight_mission(m: Mission) -> Iterator[None]:
     """
     yield from m.wait(2.5)
     m.hint("Explore the world freely!")
+
+    squadron = m.spawn(PLAYER_SQUADRON)
+    yield from m.wait_until(lambda: len(squadron.pawns()) == PLAYER_SQUADRON.size)
+    squadron.follow(m.game.player)
+    m.hud("Your squadron is with you: it follows you, even through hyperspace")

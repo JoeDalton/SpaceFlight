@@ -144,7 +144,9 @@ ring, the sky and the sun.
 
 **The world file** is `datafiles/worlds/solar_system/solar_system.yaml`, a
 copy of WorldBuilder's shipped world with the body files it links
-(`kerbin.yaml`, `moon.yaml`, `ice.yaml`, `ring.yaml`, `sky.yaml`) and the
+(`planet.yaml`, `moon.yaml`, `ice.yaml`, `sun.yaml`, `ring.yaml`, `sky.yaml`;
+a body file holds the body's keys at its top level, its name and position
+given by the link) and the
 `stamps/` images the home planet places: a coast with the sea to the north,
 a range to the south, a crater, a mesa, a landing pad and a lake near the
 start. It defines the objects and nothing about running them; to change what
