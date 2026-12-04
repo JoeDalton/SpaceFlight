@@ -3293,14 +3293,14 @@ python-discovery = ">=1.6.1"
 
 [[package]]
 name = "world_builder"
-version = "0.7.0"
+version = "0.8.0"
 description = "Procedural planetary terrain, ocean and volumetric clouds for Panda3D"
 optional = false
 python-versions = ">=3.12,<3.15"
 groups = ["main"]
 markers = "sys_platform == \"darwin\""
 files = [
-    {file = "world_builder-0.7.0-py3-none-macosx_11_0_universal2.whl", hash = "sha256:2d74e2c27cdb0c87bb98f50801ce02b785c5782383ec5739db366250bc1e2e28"},
+    {file = "world_builder-0.8.0-py3-none-macosx_11_0_universal2.whl", hash = "sha256:efa24452e05ba3b16e4cec7349991213c3b3cbd7a0c1a689f1a6133968d1f450"},
 ]
 
 [package.dependencies]
@@ -3311,18 +3311,18 @@ scipy = ">=1.13.1,<2.0.0"
 
 [package.source]
 type = "url"
-url = "https://github.com/JoeDalton/WorldBuilder/releases/download/0.7.0/world_builder-0.7.0-py3-none-macosx_11_0_universal2.whl"
+url = "https://github.com/JoeDalton/WorldBuilder/releases/download/0.8.0/world_builder-0.8.0-py3-none-macosx_11_0_universal2.whl"
 
 [[package]]
 name = "world_builder"
-version = "0.7.0"
+version = "0.8.0"
 description = "Procedural planetary terrain, ocean and volumetric clouds for Panda3D"
 optional = false
 python-versions = ">=3.12,<3.15"
 groups = ["main"]
 markers = "sys_platform == \"linux\" and platform_machine == \"aarch64\""
 files = [
-    {file = "world_builder-0.7.0-py3-none-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:4db4f12a65eb7e69ea89de9e725ec751c7ba991b4f4b1a8a3fc43151d6bd0cf4"},
+    {file = "world_builder-0.8.0-py3-none-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:22fcdbf74fe6dce299d3c47b94843a9f12e3ef156d5051c8d6e8be61ac492005"},
 ]
 
 [package.dependencies]
@@ -3333,18 +3333,18 @@ scipy = ">=1.13.1,<2.0.0"
 
 [package.source]
 type = "url"
-url = "https://github.com/JoeDalton/WorldBuilder/releases/download/0.7.0/world_builder-0.7.0-py3-none-manylinux2014_aarch64.manylinux_2_17_aarch64.whl"
+url = "https://github.com/JoeDalton/WorldBuilder/releases/download/0.8.0/world_builder-0.8.0-py3-none-manylinux2014_aarch64.manylinux_2_17_aarch64.whl"
 
 [[package]]
 name = "world_builder"
-version = "0.7.0"
+version = "0.8.0"
 description = "Procedural planetary terrain, ocean and volumetric clouds for Panda3D"
 optional = false
 python-versions = ">=3.12,<3.15"
 groups = ["main"]
 markers = "sys_platform == \"linux\" and platform_machine == \"x86_64\""
 files = [
-    {file = "world_builder-0.7.0-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:bba46069b1a6231f5ac57a4949adfe42a4d89ef252557d628874a058faba66a9"},
+    {file = "world_builder-0.8.0-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:14937fce14fd3aa13e8528f67d1f672c7ac85671d075c46c1e50afdde0f44130"},
 ]
 
 [package.dependencies]
@@ -3355,18 +3355,18 @@ scipy = ">=1.13.1,<2.0.0"
 
 [package.source]
 type = "url"
-url = "https://github.com/JoeDalton/WorldBuilder/releases/download/0.7.0/world_builder-0.7.0-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl"
+url = "https://github.com/JoeDalton/WorldBuilder/releases/download/0.8.0/world_builder-0.8.0-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl"
 
 [[package]]
 name = "world_builder"
-version = "0.7.0"
+version = "0.8.0"
 description = "Procedural planetary terrain, ocean and volumetric clouds for Panda3D"
 optional = false
 python-versions = ">=3.12,<3.15"
 groups = ["main"]
 markers = "sys_platform == \"win32\""
 files = [
-    {file = "world_builder-0.7.0-py3-none-win_amd64.whl", hash = "sha256:477aa3d326e4c94cf72b3e43e8246e785fe387b1bc20d5cbc8cdc98ddcc24c3b"},
+    {file = "world_builder-0.8.0-py3-none-win_amd64.whl", hash = "sha256:d8c87b5bbcd1b4121d326646904a644086c5dfe5d165cea55b1b077c5e5db9cd"},
 ]
 
 [package.dependencies]
@@ -3377,9 +3377,9 @@ scipy = ">=1.13.1,<2.0.0"
 
 [package.source]
 type = "url"
-url = "https://github.com/JoeDalton/WorldBuilder/releases/download/0.7.0/world_builder-0.7.0-py3-none-win_amd64.whl"
+url = "https://github.com/JoeDalton/WorldBuilder/releases/download/0.8.0/world_builder-0.8.0-py3-none-win_amd64.whl"
 
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.12,<3.15"
-content-hash = "05b508aafde88270ba64f541eb8f7039158c6492be0c52fc815813909c0ddea9"
+content-hash = "e31240f60a92b96af60d0b28d125c8107ab4c1ba4cde4c0a642bff78c805028b"
