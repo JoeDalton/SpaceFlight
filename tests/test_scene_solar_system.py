@@ -56,12 +56,22 @@ def test_scene_factory_knows_the_solar_system():
 
 def test_the_world_file_is_the_solar_system():
     """The home planet with its air, clouds and sea, its airless moon, an ice
-    planet and its ring: all defined by the file."""
+    planet and its ring, a lava planet and the Sun (a body without terrain, with a star
+    block): all defined by the file."""
     world = parse_world(SceneSolarSystem.WORLD_PATH)
-    planet, moon = world.bodies
-    assert [planet.name, moon.name] == ["planet", "moon"]
+    planet, moon, ice, volcanic, sun = world.bodies
+    assert [planet.name, moon.name, ice.name, volcanic.name, sun.name] == [
+        "planet",
+        "moon",
+        "ice",
+        "volcanic",
+        "sun",
+    ]
+    assert sun.spec is None and sun.star is not None
+    assert [field.name for field in world.fields] == ["ring"]
     assert planet.atmosphere is not None
-    assert planet.clouds is not None and planet.clouds.cirrus is not None
+    clouds = planet.climate.weather.clouds
+    assert clouds is not None and clouds.cirrus_family is not None
     assert planet.ocean is not None and planet.spec.has_ocean
     assert moon.atmosphere is None
     assert world.sky is not None
@@ -74,7 +84,14 @@ def test_the_world_file_brings_every_file_it_needs():
     text = "".join(path.read_text() for path in folder.glob("*.yaml"))
     linked = set(re.findall(r"file:\s*([\w.]+\.yaml)", text))
     images = set(re.findall(r"(?:heightmap|mask):\s*(\S+\.png)", text))
-    assert linked >= {"kerbin.yaml", "moon.yaml", "ice.yaml", "ring.yaml", "sky.yaml"}
+    assert linked >= {
+        "planet.yaml",
+        "moon.yaml",
+        "ice.yaml",
+        "sun.yaml",
+        "ring.yaml",
+        "sky.yaml",
+    }
     assert images
     for name in linked | images:
         assert (folder / name).is_file(), name
@@ -85,8 +102,8 @@ def test_the_level_frame_is_the_planets():
     file puts it."""
     planet = parse_world(SceneSolarSystem.WORLD_PATH).bodies[0]
     frame = SceneSolarSystem.level_frame()
-    assert frame.radius == planet.spec.radius
-    assert frame.centre == pytest.approx(planet.position)
+    assert frame.radius == planet.spec.radius_m
+    assert frame.centre == pytest.approx(planet.position_m)
     reference = frame.position(0, 0, 0)
     assert np.linalg.norm(reference - frame.centre) == pytest.approx(frame.radius)
     assert SceneSolarSystem(game=None).default_up_direction == pytest.approx(frame.up)
@@ -291,7 +308,7 @@ def test_mission3_starts_clear_of_the_ground():
     points = _mission3_points()
     # World frame -> planet frame
     planet_points = points - scenes_frame.centre
-    altitude = np.linalg.norm(planet_points, axis=1) - spec.radius
+    altitude = np.linalg.norm(planet_points, axis=1) - spec.radius_m
     ground = query.height_at(planet_points)
     assert (altitude - ground).min() > MISSION3_CLEARANCE_M
 
@@ -318,7 +335,7 @@ def test_planet_terrain_is_solid_to_a_laser(spaceflight_app):
     native = pytest.importorskip("world_builder.terrain.native")
     planet = parse_world(SceneSolarSystem.WORLD_PATH).bodies[0]
     bare = BodyLook(
-        planet.name, planet.spec, position=planet.position, mass=planet.mass
+        planet.name, planet.spec, position_m=planet.position_m, mass_kg=planet.mass_kg
     )
     try:
         world = World(
@@ -357,7 +374,8 @@ def test_planet_terrain_is_solid_to_a_laser(spaceflight_app):
         assert [e.get_into_node().name for e in entries] == ["terrain"]
         entry = entries[0]
         point = entry.get_surface_point(spaceflight_app.render)
-        assert np.dot(point, up) == pytest.approx(-1000.0, abs=30.0)
+        # The ground there stands 236 m above the sea in the current planet.yaml
+        assert np.dot(point, up) == pytest.approx(-764.0, abs=30.0)
         assert np.dot(entry.get_surface_normal(spaceflight_app.render), up) > 0.9
         owner = entry.get_into_node_path().get_python_tag("owner")
         assert owner.material_at(point, spaceflight_app.render) in {"water", *BIOMES}
@@ -455,3 +473,33 @@ def test_scene_without_a_world_tracks_nothing():
     from panda3d.core import NodePath
 
     Scene(game=None).track_model(NodePath("ship_node"))  # no error
+
+
+# ---------------------------------------------------------------------------
+# Positions on the bodies and the ring
+# ---------------------------------------------------------------------------
+
+
+def test_body_position_is_lat_lon_alt_on_the_body():
+    ice = next(
+        b for b in parse_world(SceneSolarSystem.WORLD_PATH).bodies if b.name == "ice"
+    )
+    centre = np.asarray(ice.position_m)
+    pole = np.asarray(SceneSolarSystem.body_position("ice", 90.0, 0.0, 1000.0))
+    assert np.allclose(pole - centre, [0.0, 0.0, ice.radius_m + 1000.0])
+    east = np.asarray(SceneSolarSystem.body_position("ice", 0.0, 90.0, 0.0))
+    assert np.allclose(east - centre, [0.0, ice.radius_m, 0.0])
+    with pytest.raises(KeyError):
+        SceneSolarSystem.body_position("nowhere", 0.0, 0.0, 0.0)
+
+
+def test_field_position_lies_in_the_rings_plane():
+    ring = parse_world(SceneSolarSystem.WORLD_PATH).fields[0]
+    offset = np.asarray(
+        SceneSolarSystem.field_position("ring", 7.5e6, 40.0)
+    ) - np.asarray(ring.position_m)
+    axis = np.asarray([0.25, 0.1, 1.0]) / np.linalg.norm([0.25, 0.1, 1.0])
+    assert np.linalg.norm(offset) == pytest.approx(7.5e6)
+    assert abs(offset @ axis) < 1e-3
+    with pytest.raises(KeyError):
+        SceneSolarSystem.field_position("nowhere", 1.0, 0.0)

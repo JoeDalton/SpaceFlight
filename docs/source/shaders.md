@@ -273,8 +273,7 @@ constant of the Python module, fed in as a uniform.
   (`wingtip_vortex_positions`, body frame). `uLight` is the light at the ship
   (`Scene.light_at`, WorldBuilder's `World.light_at`), read a few times a second;
   the emission is the turn intensity (angle of attack) times the air density
-  (`Scene.air_density`, `World.air_density`, added to WorldBuilder at import by
-  `utils/worldbuilder_patches.py` until it has its own).
+  (`Scene.air_density`, `World.air_density_at`).
 
 ## Behind the clouds
 

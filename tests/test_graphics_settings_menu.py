@@ -174,16 +174,17 @@ class TestMakeRowData:
         rows = state.make_row_data()
         start = next(i for i, r in enumerate(rows) if r["kind"] == "mode") + 2
         assert rows[start]["kind"] == "header"
-        kinds = [(r["kind"], r["path"][-1]) for r in rows[start + 1 : start + 6]]
+        kinds = [(r["kind"], r["path"][-1]) for r in rows[start + 1 : start + 7]]
         assert kinds == [
             ("scale_preset", "scale"),
             ("discrete", "msaa"),
             ("world_knob", "fxaa"),
             ("world_switch", "upscaler"),
             ("world_knob", "sharpness"),
+            ("world_knob", "heat_shimmer"),
         ]
         assert rows[start + 4]["label"] == "FSR 1"
-        assert rows[start + 6]["text"] == _section_label("mirror")
+        assert rows[start + 7]["text"] == _section_label("mirror")
 
     def test_the_mirror_rows(self, state):
         rows = state.make_row_data()

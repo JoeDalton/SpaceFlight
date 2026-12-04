@@ -14,7 +14,7 @@ dim at dusk and dark at night, and it is hidden by the clouds in front of it.
 
 The opacity at emission is the turn intensity (the ship's angle of attack, from
 :data:`AOA_MIN_DEG` to :data:`AOA_FULL_DEG`) times the air density (WorldBuilder's
-``World.air_density``): none in space, none in a straight flight. What the
+``World.air_density_at``): none in space, none in a straight flight. What the
 tips already left behind fades on its own.
 
 The trails exist while there is something to show: a tip's trail is made when it

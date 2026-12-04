@@ -10,8 +10,9 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 from world_builder import load_world, parse_world
+from world_builder.asteroids.motion import rotate
 from world_builder.asteroids.spec import KeepOut
-from world_builder.terrain.chart import BodyChart
+from world_builder.terrain.chart import BodyChart, dirs_from_latlon
 
 from space_flight import (
     DATAFILES_PATH,
@@ -23,9 +24,6 @@ from space_flight import (
 from space_flight.fx.speed_dust_cloud import SpeedDustCloud
 from space_flight.game.collisions import CollisionLayers
 from space_flight.scenes.planet_2d import Planet2D
-
-# Installs the WorldBuilder features it lacks (World.air_density)
-from space_flight.utils import worldbuilder_patches  # noqa: F401  # isort: skip
 
 if TYPE_CHECKING:
     from panda3d.core import NodePath
@@ -151,18 +149,72 @@ class Scene:
         world = getattr(self, "world", None)
         return math.inf if world is None else world.altitude_at(position)
 
+    def _from_world(self, helper: str, default, *args):
+        """
+        Ask the scene's WorldBuilder world one of its physics helpers.
+
+        :param helper: Name of the ``World`` method
+        :param default: Returned in a scene without a world
+        :param args: Passed to the helper
+        """
+        world = getattr(self, "world", None)
+        return default if world is None else getattr(world, helper)(*args)
+
     def air_density(self, position: Sequence[float]) -> float:
         """
-        The air density at a position, relative to the ground's of the nearest
-        body (``World.air_density``).
+        The air density at a position, relative to sea level's of the nearest
+        body (``World.air_density_at``).
 
         :param position: A world position
-        :return: 1 at the ground of a body with an atmosphere, falling to 0 at
+        :return: 1 at sea level of a body with an atmosphere, falling to 0 at
             its top; 0 in a scene without bodies, in open space and above airless
             bodies
         """
-        world = getattr(self, "world", None)
-        return 0.0 if world is None else world.air_density(position)
+        return self._from_world("air_density_at", 0.0, position)
+
+    def in_atmosphere(self, position: Sequence[float]) -> bool:
+        """
+        Whether a position is in the air of the nearest body
+        (``World.in_atmosphere_at``).
+
+        :param position: A world position
+        :return: False in a scene without bodies, in open space and above
+            airless bodies
+        """
+        return self._from_world("in_atmosphere_at", False, position)
+
+    def gravity_at(
+        self, position: Sequence[float], g_constant: float = 1.0
+    ) -> np.ndarray:
+        """
+        The gravity of the scene's bodies at a position (``World.gravity_at``).
+
+        :param position: A world position
+        :param g_constant: G, in the units of the bodies' masses
+        :return: (3,) acceleration, world frame; zeros in a scene without bodies
+        """
+        return self._from_world("gravity_at", np.zeros(3), position, g_constant)
+
+    def temperature_at(self, position: Sequence[float]) -> float:
+        """
+        The air temperature at a position, degrees Celsius
+        (``World.temperature_at``: about 0.35 ms a call, not for many points
+        every frame).
+
+        :param position: A world position
+        :return: 0 in a scene without bodies
+        """
+        return self._from_world("temperature_at", 0.0, position)
+
+    def wind_at(self, position: Sequence[float]) -> np.ndarray:
+        """
+        The wind at a position (``World.wind_at``: still air for now).
+
+        :param position: A world position
+        :return: (3,) velocity of the air, world frame, m/s; zeros in a scene
+            without bodies
+        """
+        return self._from_world("wind_at", np.zeros(3), position)
 
     def light_at(self, position: Sequence[float]) -> tuple[np.ndarray, np.ndarray]:
         """
@@ -403,10 +455,64 @@ class SceneSolarSystem(SceneWorld):
 
     @classmethod
     @functools.cache
+    def world_spec(cls):
+        """:return: The parsed world file (no window needed)"""
+        return parse_world(cls.WORLD_PATH)
+
+    @classmethod
     def level_frame(cls) -> BodyChart:
         """:return: The chart of the body called PLANET in the world file
         (chart to world)"""
-        return parse_world(cls.WORLD_PATH).chart(cls.PLANET)
+        return cls.world_spec().chart(cls.PLANET)
+
+    @classmethod
+    def body_position(
+        cls, body: str, lat_deg: float, lon_deg: float, alt_m: float
+    ) -> list[float]:
+        """
+        Computes global world coordinates from body, latitude, longitude and altitude
+
+        TODO: Move to WorldBuilder
+
+        :param body: A body's name in the world file
+        :param lat_deg: Latitude, degrees north
+        :param lon_deg: Longitude, degrees east
+        :param alt_m: Altitude above the body's reference radius (sea level),
+            not above the terrain
+        :return: The world position
+        :raises KeyError: For a name that is not a body's
+        """
+        for look in cls.world_spec().bodies:
+            if look.name == body:
+                direction = dirs_from_latlon(lat_deg, lon_deg)[0]
+                centre = np.asarray(look.position_m, dtype=float)
+                return (centre + (look.radius_m + alt_m) * direction).tolist()
+        raise KeyError(body)
+
+    @classmethod
+    def field_position(
+        cls, field: str, radius_m: float, angle_deg: float, z_m: float = 0.0
+    ) -> list[float]:
+        """
+        A point of a ring field, which lies in the field's own xy plane
+        (tilted in the world by the world file).
+
+        TODO: Move to WorldBuilder
+
+        :param field: A field's name in the world file
+        :param radius_m: Distance from the ring's axis
+        :param angle_deg: Angle around the axis, from the field's x axis
+        :param z_m: Height above the ring's plane, along its axis
+        :return: The world position
+        :raises KeyError: For a name that is not a field's
+        """
+        for look in cls.world_spec().fields:
+            if look.name == field:
+                angle = math.radians(angle_deg)
+                local = [radius_m * math.cos(angle), radius_m * math.sin(angle), z_m]
+                offset = rotate(look.orientation, local)
+                return (np.asarray(look.position_m, dtype=float) + offset).tolist()
+        raise KeyError(field)
 
     def __init__(self, game: FlightState):
         super().__init__(game=game)
