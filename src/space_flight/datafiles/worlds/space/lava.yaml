@@ -10,17 +10,17 @@ bodies:                           # the planets, moons and the star
     terrain: null                 # no terrain: a star
     radius_m: 1439874519.4        # its radius, metres (its terrain's too)
     atmosphere: null              # its air; null = airless (needs terrain)
-    clouds: null                  # its planet clouds; null = none (needs air)
+    climate: null                  # its temperatures, humidity and weather; null: none (no terrain)
     ocean: null                   # its sea's near look; null = the terrain draws its sea as flat water only
-    ambient: [0.0, 0.0, 0.0]      # the sky light on its ground, linear: the sky's with air, next to nothing without
+    ground_ambient_light: [0.0, 0.0, 0.0]      # the sky light on its ground, linear: the sky's with air, next to nothing without
     exposure: 0.9                 # its terrain's exposure (shared tonemap)
     is_star: true                 # the world's sun: its light, disc, corona and prominences are the keys below
-    color: [2.6, 2.5, 2.35]       # sunlight above any air, linear (may exceed 1), at the reference distance
+    colour: [2.6, 2.5, 2.35]       # sunlight above any air, linear (may exceed 1), at the reference distance
     reference_distance_m: 150000000000.0  # no home body: its light held here
-    gain_points: []               # the artist's curve over the inverse square
+    brightness_curve_points: []               # the artist's curve over the inverse square
     surface:                      # the disc: limb darkening (r, g, b), glare, ...
-      limb_u: [0.45, 0.62, 0.78]  # limb darkening's linear term, per channel (r, g, b)
-      limb_v: [0.15, 0.13, 0.08]  # its quadratic term: I = 1 - u (1 - mu) - v (1 - mu)^2
+      limb_darkening_linear: [0.45, 0.62, 0.78]  # limb darkening's linear term, per channel (r, g, b)
+      limb_darkening_quadratic: [0.15, 0.13, 0.08]  # its quadratic term: I = 1 - u (1 - mu) - v (1 - mu)^2
       gain_glare: 0.0001          # the lens glare's radiance at the disc's edge
       pole: [0.0, 0.0, 1.0]       # its rotation axis, world frame (any length)
       rotation_period_s: 2190000.0  # one turn, seconds (0: none)
@@ -35,48 +35,46 @@ bodies:                           # the planets, moons and the star
           - {size_radii: 0.045, weight: 0.6, period_s: 600.0}    # supergranules
           - {size_radii: 0.0007, weight: 0.4, period_s: 10.0}    # finer granules
         flow_texels: 2.0          # how far a cycle slides it along its slope (texels; a feature 4)
-        flow_scale: 10.0          # its steering noise this many times larger
+        steering_noise_scale: 10.0          # its steering noise this many times larger
         seed: 7                   # the scales' rotations' and repeat breakers' seed, in [0, 2^31)
-      spot_cover: 0.02            # the spots' share of their latitude bands (5 to 35 degrees)
+      sunspot_coverage: 0.02            # the spots' share of their latitude bands (5 to 35 degrees)
       gain_faculae: 0.3           # the faculae's brightening at the limb
     chromosphere:                 # its chromosphere (ChromosphereLook): a glowing layer over its surface; null: none
       gain_light: 0.0003          # its light at the limb seen from afar, a share of the disc's
       height_radii: 0.003         # its scale height, in the star's radii: its light falls by e each
-      color: [1.0, 0.15, 0.04]    # its glow, linear, against the disc's light
+      colour: [1.0, 0.15, 0.04]    # its glow, linear, against the disc's light
     prominences:                  # its prominences (ProminenceLook): magnetic loops
-      count: 6                    # alive at once (0 to 12)
+      alive_count: 6                    # alive at once (0 to 12)
       gain_display: 60.0          # their brightness as shown (over ~1: yellow to white)
-      color: [2.6, 2.5, 2.35]     # their glow, linear
+      colour: [2.6, 2.5, 2.35]     # their glow, linear
       opacity_per_radius: 30.0    # how much they hide what is behind
-      arch: 0.45                  # the kinds' shares: single loops,
-      arcade: 0.35                #   loops side by side,
-      hedgerow: 0.2               #   sheets of near-vertical threads
-      erupt: 0.3                  # the share of arches that erupt (lift, swell, twist)
+      single_loop_share: 0.45                  # the kinds' shares: single loops,
+      arcade_share: 0.35                #   loops side by side,
+      hedgerow_share: 0.2               #   sheets of near-vertical threads
+      eruption_share: 0.3                  # the share of arches that erupt (lift, swell, twist)
       height_radii: [0.04, 0.15]  # their tops over the surface (radii)
       span_heights: [1.6, 3.0]    # their feet apart, in their heights (2: a half circle)
-      thickness: 0.2              # a loop's tube radius against its height
+      tube_radius_ratio: 0.2              # a loop's tube radius against its height
       arcade_loops: [3, 6]        # an arcade's loops, (least, most)
       arcade_spacing_diameters: 1.6  # its loops apart, in tube diameters
-      threads: 6.0                # threads across a tube
+      threads_per_tube: 6.0                # threads across a tube
       thread_contrast: 1.0        # how much the threads stand out (0: a smooth tube)
-      foot_glow: 1.5              # brighter at the feet
+      foot_brightening: 1.5              # brighter at the feet
       flow_speed_radii_per_s: 0.0003  # gas streaming down the threads (radii a second)
       lifetime_s: [1800.0, 7200.0]  # one's life, seconds, (least, most)
       eruption_speed_radii_per_s: 0.0003  # radii a second
       seed: 7                     # their seed
     corona:                       # its envelope (CoronaLook): its light round it
       gain_light: 0.0001          # just past the limb, a share of the disc's light
-      falloff: 4.0                # its light falls as r^-falloff
+      falloff_exponent: 4.0                # its light falls as r^-falloff
       reach_radii: 6.0            # where it has faded out (radii)
-      color: [2.6, 2.5, 2.35]     # its tint over the star's light, linear
-      field: dipole               # dipole (helmets, sheet, holes, plumes) or rays
-      streamers: 0.5              # rays: their contrast
-      helmet: 1.5                 # dipole: the loops' and the sheet's brightening
-      holes: 0.35                 # dipole: the open field's light over the poles
+      colour: [2.6, 2.5, 2.35]     # its tint over the star's light, linear
+      helmet_brightening: 1.5                 # dipole: the loops' and the sheet's brightening
+      polar_hole_light: 0.35                 # dipole: the open field's light over the poles
       cusp_radii: 2.5             # dipole: where the loops open (radii)
-      sheet_width: 0.12           # dipole: the streamer sheet's half thickness
-      warp: 0.15                  # dipole: how far the sheet folds
-      plumes: 0.6                 # dipole: the polar plumes' contrast
+      streamer_sheet_half_width: 0.12           # dipole: the streamer sheet's half thickness
+      streamer_sheet_fold: 0.15                  # dipole: how far the sheet folds
+      polar_plume_contrast: 0.6                 # dipole: the polar plumes' contrast
       tilt_deg: 10.0              # dipole: off the star's pole, degrees
       seed: 7                     # its noises' seed
 fields:                           # the asteroid fields and rings

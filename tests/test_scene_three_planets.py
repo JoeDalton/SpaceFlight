@@ -69,7 +69,8 @@ def test_the_world_file_is_the_solar_system():
     assert sun.spec is None and sun.star is not None
     assert [field.name for field in world.fields] == ["ring"]
     assert planet.atmosphere is not None
-    assert planet.clouds is not None and planet.clouds.cirrus is not None
+    clouds = planet.climate.weather.clouds
+    assert clouds is not None and clouds.cirrus_family is not None
     assert planet.ocean is not None and planet.spec.has_ocean
     assert moon.atmosphere is None
     assert world.sky is not None
@@ -372,7 +373,8 @@ def test_planet_terrain_is_solid_to_a_laser(spaceflight_app):
         assert [e.get_into_node().name for e in entries] == ["terrain"]
         entry = entries[0]
         point = entry.get_surface_point(spaceflight_app.render)
-        assert np.dot(point, up) == pytest.approx(-1000.0, abs=30.0)
+        # The ground there stands 236 m above the sea in the current planet.yaml
+        assert np.dot(point, up) == pytest.approx(-764.0, abs=30.0)
         assert np.dot(entry.get_surface_normal(spaceflight_app.render), up) > 0.9
         owner = entry.get_into_node_path().get_python_tag("owner")
         assert owner.material_at(point, spaceflight_app.render) in {"water", *BIOMES}
