@@ -4,12 +4,9 @@ radius_m: 1500000.0               # its radius, metres (its terrain's too)
 terrain:                          # its terrain (PlanetSpec); null: none (a star)
   name: ice                       # preset name, for display
   seed: 3                         # noise seed; each seed is a different planet
-  reference_lat_deg: 42.0         # latitude of the reference point (where the world files' hand-made content is placed)
-  reference_lon_deg: 10.0         # its longitude, degrees
-  has_ocean: false                # whether sea level holds water: beaches, a drawn sea surface
   has_vegetation: true            # false for a barren world (no grass, no forest)
   day_length_h: 6.0               # sidereal rotation period, hours: with the radius it sets the weather's scales (Scales)
-  stratification_mps: 100.0       # buoyancy frequency times tropopause height N*H, m/s (100 on Earth)
+  buoyancy_height_product_mps: 100.0  # buoyancy frequency times tropopause height N*H, m/s (100 on Earth)
   elevation:                      # the relief (ElevationParams); planetary-scale lengths for a reference radius, scaled
     warp_wavelength_m: 70000.0    # the domain warp bending every field (scaled), its size
     warp_amplitude_m: 4200.0      # how far it bends them (scaled; amplitude / wavelength near 0.06, or folds)
@@ -30,26 +27,26 @@ terrain:                          # its terrain (PlanetSpec); null: none (a star
     mountain_octaves: 8           # their fractal detail (fbm octaves)
     mountain_height_m: 4800.0     # height of the tallest crests
     mountain_mask_wavelength_m: 140000.0  # at least ~3x the mountain wavelength, or a range is a single ridge
-    mountain_coverage: 0.1        # raises (positive) or lowers the share of land that is mountain range
-    plates: 14                    # tectonic plates (plates); 0 = none, the ranges then come from the noise mask alone
+    mountain_coverage_bias: 0.1   # raises (positive) or lowers the share of land that is mountain range
+    tectonic_plate_count: 14      # tectonic plates; 0 = none, the ranges then come from the noise mask alone
     plate_warp_wavelength_m: 500000.0  # the warp bending plate edges (scaled); keep the ratio near 0.06
     plate_warp_amplitude_m: 30000.0  # how far it bends them (scaled; amplitude / wavelength near 0.06)
-    belt_width_m: 80000.0         # half-width of the belt along a plate boundary
-    plate_crust: 0.2              # pull of each plate's crust on the continental field, so that some coasts follow plate edges
-    plate_uplift: 0.15            # rise of the continental field along closing plate edges
+    mountain_belt_half_width_m: 80000.0  # half-width of the belt along a plate boundary
+    plate_coast_pull: 0.2         # pull of each plate's crust on the continental field, so that some coasts follow plate edges
+    convergent_edge_uplift: 0.15  # rise of the continental field along closing plate edges
     ridge_height_m: 1200.0        # mid-ocean ridge height and rift valley depth where plates open, metres
     rift_depth_m: 500.0           # the rift valley's depth where plates open, metres
-    character_wavelength_m: 250000.0  # size of the regions of plains or rough country (scaled)
-    coast_wavelength_m: 200000.0  # size of the stretches of smooth or rugged coast (scaled)
-    dunes: true                   # desert landforms on arid land (landforms); each costs only where it is
-    dune_scale: 1.0               # dune size, times Sandastray's (layers 42 m to 1.4 km), and height scale
+    roughness_region_wavelength_m: 250000.0  # size of the regions of plains or rough country (scaled)
+    coast_style_wavelength_m: 200000.0  # size of the stretches of smooth or rugged coast (scaled)
+    has_dunes: true               # desert landforms on arid land (landforms); each costs only where it is
+    dune_size_factor: 1.0         # dune size, times Sandastray's (layers 42 m to 1.4 km), and height scale
     dune_height_m: 200.0          # the dunes' height scale, metres (200: 100-150 m trough to crest)
-    tablelands: true              # tablelands in some regions of the arid uplands
+    has_tablelands: true          # tablelands in some regions of the arid uplands
     table_region_wavelength_m: 320000.0  # size of the regions that are tablelands or not (scaled)
-    stage_wavelength_m: 120000.0  # the size of the regions of one erosion stage and one height (scaled)
-    table_cell_m: 4000.0          # the tables' size, metres
-    spire_cell_m: 1200.0          # the spires' spacing, metres
-    stack_height_m: [200.0, 700.0]  # the tables' height above their valleys, metres, from region to region
+    erosion_stage_wavelength_m: 120000.0  # the size of the regions of one erosion stage and one height (scaled)
+    table_spacing_m: 4000.0       # the tables' size, metres
+    spire_spacing_m: 1200.0       # the spires' spacing, metres
+    table_height_range_m: [200.0, 700.0]  # the tables' height above their valleys, metres, from region to region
     table_top_relief_m: 25.0      # gentle hills on the tables' tops, metres
     hills_wavelength_m: 14000.0   # the hills' size, metres (not scaled)
     hills_octaves: 5              # their fractal detail (fbm octaves)
@@ -57,18 +54,7 @@ terrain:                          # its terrain (PlanetSpec); null: none (a star
     detail_wavelength_m: 900.0    # the small relief's size, metres (not scaled)
     detail_octaves: 8             # its fractal detail (fbm octaves)
     detail_height_m: 35.0         # its height, metres
-    feature_scale: null           # multiplier of the planetary-scale lengths; null = radius / REFERENCE_RADIUS_M
-  climate:                        # the climate's bias (ClimateParams): temperatures in C, humidity in [0, 1]
-    temperature_mean_c: -9.0      # sea-level temperature, planet mean
-    temperature_spread_c: 8.0     # amplitude of the regional variation
-    temperature_latitude_c: 20.0  # equator-to-pole contrast
-    lapse_rate_c_per_m: 0.0065    # cooling per metre of altitude (6.5 C/km on Earth); this alone is what puts snow on peaks
-    humidity_mean: 0.4            # planet mean humidity
-    humidity_spread: 0.2          # amplitude of the regional variation
-    temperature_wavelength_m: 140000.0  # size of the regional temperature patches, metres
-    temperature_octaves: 4        # the temperature field's detail (fbm octaves)
-    humidity_wavelength_m: 105000.0  # same for humidity
-    humidity_octaves: 4           # the humidity field's detail (fbm octaves)
+    planetary_feature_scale: null  # multiplier of the planetary-scale lengths; null = radius / REFERENCE_RADIUS_M
   stamps: []                      # hand-made heightmaps (Stamp), in order
   paints: []                      # biome paint masks (Paint), in order
   density_paints: []              # vegetation density paint masks (DensityPaint), in order, over the procedural density
@@ -80,49 +66,67 @@ atmosphere:                       # its air; null = airless (needs terrain)
   mie_per_m: 3.996e-06            # mie (aerosol) scattering: haze, the glow around the sun
   mie_extinction_per_m: 4.44e-06  # mie extinction (scattering plus absorption)
   mie_height_m: 1200.0            # its scale height
-  mie_g: 0.8                      # mie anisotropy (forward scattering, 0-1)
-  sun_intensity: 22.0             # radiance scale of the scattered sunlight
-  multiple_scattering: 1.0        # scale of the light scattered more than once
+  mie_anisotropy: 0.8             # mie anisotropy (forward scattering, 0-1)
+  scattered_sunlight_gain: 22.0   # radiance scale of the scattered sunlight
+  multiple_scattering_gain: 1.0   # scale of the light scattered more than once
   ground_albedo: 0.3              # the ground's reflectance, bouncing sunlight back into the air (in the multiple scattering)
   ozone_per_m: [6.5e-07, 1.881e-06, 8.5e-08]  # the ozone layer's absorption (r, g, b) per metre at its peak
   ozone_altitude_m: 25000.0       # its peak's altitude
   ozone_width_m: 15000.0          # its half-width: a tent, 0 beyond the peak +- this
-  sunset_radius_m: 6371000.0      # sunlight's slant through the air is taken as over a planet of this radius
-clouds:                           # its planet clouds; null = none (needs air)
-  # 2200 m over the lowlands, raised with the ground: a planet without a
-  # sea has its lowest ground at sea level (PlanetSpec.ground_offset, 5500 m)
-  altitude_m: 7700.0              # the low clouds' base above sea level, metres; null = the cloud type's
-  cloud_type: cumulus             # the volume's cloud type (its preset's field and optics)
-  cirrus: true                    # the weather's high cirrus above them, drawn by the march's high layer (cirrus_weather)
-  weather:                        # the weather they follow
-    seed: 5                       # the jets, the weather systems and the mesoscale texture
-    time_s: 0.0                   # the time the weather is evaluated at, seconds
-    systems: true                 # false for a weather without systems
-    pins: []                      # local presets (WeatherPin) pinned at coordinates at time_s; the systems form round them
-    zonal: null                   # (|latitude| degrees, coverage) control points of the fair-weather background
-    season_deg: 0.0               # degrees north the equatorial band is moved (it follows the sun)
-    meso_wavelength_m: 160000.0   # the mesoscale texture's largest feature, metres, on any planet
-    meso_strength: 0.4            # its amplitude, in coverage
-    dry_floor: 0.12               # what the background is multiplied by with no humidity
-    desert_clearing: 0.6          # share of the cover hot, dry land loses
-    maritime: 0.08                # cover added over the sea
-    orographic: 0.3               # cover added on a steep windward slope of humid land (taken in the lee)
-    orographic_slope: 0.03        # the slope along the wind that gives 76 % of it
-    climate_wavelength_m: 60000.0  # the shortest relief and climate features the weather follows, metres
-    jets: null                    # (|latitude| degrees, eastward wind) control points of a zonal upper wind replacing the...
-    jet_vortex: 0.8               # the systems' upper wind at its fastest
-    cirrus_zonal: null            # (|latitude| degrees, cover) control points of the cirrus's background
-    cirrus_shield: 1.0            # the share of the systems' own cirrus
-    cirrus_meso: 0.3              # amplitude of the cirrus cover's mesoscale texture
-    cloud_amount: 0.0             # the fair-weather background's bias before its contrast (contrast, CLOUD_EDGE)
-    cloud_contrast: 0.1           # the half-width of the background's threshold (contrast)
-    cirrus_amount: 0.0            # the cirrus background's bias, as cloud_amount (CIRRUS_EDGE)
-  seed: 7                         # the volume's noise seed (field and placement)
-  sun_brightness: 2.8             # direct-term gain
-  sky_strength: 0.35              # ambient sky weight (live: set_sky_light)
-  sky_occlusion: 0.55             # the volume's share of sky light reaching its slab's underside
-  exposure: 0.9                   # radiance scale before the sky's tonemap
-  genera: null                    # the low clouds by genus
-ocean: null                       # its sea's near look; null = the terrain draws its sea as flat water only
-ambient: [0.36, 0.44, 0.58]       # the sky light on its ground, linear: the sky's with air, next to nothing without
-exposure: 0.9                     # its terrain's exposure (shared tonemap)
+  sunlight_slant_radius_m: 6371000.0  # sunlight's slant through the air is taken as over a planet of this radius
+climate:                          # its temperatures, humidity and weather (ClimateLook); null: none (no terrain)
+  temperature:                    # the terrain's temperatures, degrees C (TemperatureParams)
+    sea_level_mean_c: -9.0        # the planet's mean temperature at sea level
+    regional_variation_c: 8.0     # the amplitude of its regional patches, plus or minus
+    equator_to_pole_difference_c: 20.0  # how much colder the poles are than the equator
+    altitude_cooling_c_per_m: 0.0065  # cooling per metre of altitude (6.5 C/km on Earth): what puts snow on peaks
+    regional_wavelength_m: 140000.0  # the regional patches' size, metres (scaled with the radius)
+    regional_octaves: 4           # their fractal detail (fbm octaves)
+  humidity:                       # the terrain's humidity, in [0, 1] (HumidityParams)
+    planet_mean: 0.4              # the planet's mean humidity (0: airless, no weather)
+    regional_variation: 0.2       # the amplitude of its regional patches, plus or minus
+    regional_wavelength_m: 105000.0  # the regional patches' size, metres (scaled with the radius)
+    regional_octaves: 4           # their fractal detail (fbm octaves)
+  weather:                        # what moves (WeatherLook); null: no weather (and no clouds)
+    seed: 5                       # the jets', the systems' and the cover texture's seed; null: from the planet's seed
+    snapshot_time_s: 0.0          # the moment the weather is taken at, seconds (the systems stand; the clouds drift)
+    pressure_systems: true        # false for a weather without lows, highs or tropical cyclones
+    thermal_equator_lat_deg: 0.0  # latitude the weather's belts are centred on, degrees north (0: equinox; the seasons move it)
+    pins: []                      # presets and towers placed at lat/lon, the systems formed round them
+    upper_wind:                   # the wind near the tropopause, blowing the cirrus and the anvils (UpperWindLook)
+      jet_stream_by_latitude: null  # (|latitude| degrees, eastward wind) control points of a steady wind replacing the jets; null: the planet's own
+      pressure_system_wind_ratio: 0.8  # the lows' and highs' upper wind at its fastest, relative to the fastest jet's
+    clouds:                       # its clouds, the weather deciding their genera (CloudsLook); null: a clear sky (needs air)
+      noise_seed: null            # the seed of the noise shaping them; null: from the planet's
+      convective_base_altitude_m: 7700.0  # the convective clouds' base above sea level, metres
+      stratus_base_altitude_m: 900.0  # the stratiform clouds' base above sea level, metres
+      cover:                      # how much of the sky the low and middle clouds cover, and where (CloudCoverLook)
+        background_by_latitude: null  # (|latitude| degrees, coverage) control points of the fair-weather background; null: the planet's own
+        background_bias: 0.0      # added to the background: + cloudier, - clearer (0.1: about 10 points)
+        edge_softness: 0.1        # the half-width of the cover's threshold: small, sharp-edged decks; large, a softer cover
+        dry_air_factor: 0.12      # what the background is multiplied by where the air is dry
+        hot_desert_loss: 0.6      # the share of the cover hot, dry land loses
+        over_sea_gain: 0.08       # the cover added over the sea
+        windward_slope_gain: 0.3  # the cover added on a steep windward slope of humid land (taken in the lee)
+        windward_slope_scale: 0.03  # the slope along the wind (rise / run) giving 76 % of it
+        terrain_smoothing_wavelength_m: 60000.0  # the smallest relief and climate features the cover follows, metres
+        mesoscale_wavelength_m: 160000.0  # the largest feature of the cover's mesoscale texture (cloud streets, clusters), metres
+        mesoscale_strength: 0.4   # that texture's amplitude, in coverage
+      cirrus_family:              # the cirrus, cirrostratus and cirrocumulus, set here only (CirrusFamilyLook)
+        base_altitude_m: 16500.0  # their slab's base above sea level, metres (above the convective clouds)
+        thickness_m: 1500.0       # their slab's thickness, metres
+        background_by_latitude: null  # (|latitude| degrees, cover) control points of their background; null: the planet's own
+        background_bias: 0.0      # added to their background, as the cover's
+        pressure_system_share: 1.0  # the share of the systems' own cirrus (fronts' shields, cyclones' outflow) kept
+        mesoscale_strength: 0.3   # the amplitude of their cover's mesoscale texture
+      motion:                     # how they move with the game time (CloudWind); null: they stand
+        boiling_rate_factor: 1.0  # a factor on every genus's boiling rate (0: none)
+        morphing_rate_factor: 1.0  # a factor on the slow drift that morphs their shapes (0: none)
+      lighting:                   # how the clouds are lit, not the air (CloudLightingLook)
+        cloud_sunlight_gain: 2.8  # the clouds' direct sunlight gain
+        cloud_skylight_gain: 0.35  # the clouds' ambient sky light weight
+        cloud_base_skylight: 0.55  # the share of sky light reaching the clouds' base
+        cloud_albedo: [1.0, 1.0, 1.0]  # the clouds' colour, linear: what they send back times it (1: white; ash: grey)
+ocean: null                       # its sea's near look; null: no sea (none at sea level)
+ground_ambient_light: [0.36, 0.44, 0.58]  # the sky light on its ground, linear: the sky's with air, next to nothing without
+exposure: 0.9                     # its terrain's, sea's and clouds' exposure (shared tonemap)

@@ -3,12 +3,9 @@ radius_m: 200000.0                # its radius, metres (its terrain's too)
 terrain:                          # its terrain (PlanetSpec); null: none (a star)
   name: moon                      # preset name, for display
   seed: 7                         # noise seed; each seed is a different planet
-  reference_lat_deg: 42.0         # latitude of the reference point (where the world files' hand-made content is placed)
-  reference_lon_deg: 10.0         # its longitude, degrees
-  has_ocean: false                # whether sea level holds water: beaches, a drawn sea surface
   has_vegetation: false           # false for a barren world (no grass, no forest)
   day_length_h: 6.0               # sidereal rotation period, hours: with the radius it sets the weather's scales (Scales)
-  stratification_mps: 100.0       # buoyancy frequency times tropopause height N*H, m/s (100 on Earth)
+  buoyancy_height_product_mps: 100.0  # buoyancy frequency times tropopause height N*H, m/s (100 on Earth)
   elevation:                      # the relief (ElevationParams); planetary-scale lengths for a reference radius, scaled
     warp_wavelength_m: 70000.0    # the domain warp bending every field (scaled), its size
     warp_amplitude_m: 4200.0      # how far it bends them (scaled; amplitude / wavelength near 0.06, or folds)
@@ -29,26 +26,26 @@ terrain:                          # its terrain (PlanetSpec); null: none (a star
     mountain_octaves: 8           # their fractal detail (fbm octaves)
     mountain_height_m: 4800.0     # height of the tallest crests
     mountain_mask_wavelength_m: 140000.0  # at least ~3x the mountain wavelength, or a range is a single ridge
-    mountain_coverage: -0.1       # raises (positive) or lowers the share of land that is mountain range
-    plates: 0                     # tectonic plates (plates); 0 = none, the ranges then come from the noise mask alone
+    mountain_coverage_bias: -0.1  # raises (positive) or lowers the share of land that is mountain range
+    tectonic_plate_count: 0       # tectonic plates; 0 = none, the ranges then come from the noise mask alone
     plate_warp_wavelength_m: 500000.0  # the warp bending plate edges (scaled); keep the ratio near 0.06
     plate_warp_amplitude_m: 30000.0  # how far it bends them (scaled; amplitude / wavelength near 0.06)
-    belt_width_m: 80000.0         # half-width of the belt along a plate boundary
-    plate_crust: 0.2              # pull of each plate's crust on the continental field, so that some coasts follow plate edges
-    plate_uplift: 0.15            # rise of the continental field along closing plate edges
+    mountain_belt_half_width_m: 80000.0  # half-width of the belt along a plate boundary
+    plate_coast_pull: 0.2         # pull of each plate's crust on the continental field, so that some coasts follow plate edges
+    convergent_edge_uplift: 0.15  # rise of the continental field along closing plate edges
     ridge_height_m: 1200.0        # mid-ocean ridge height and rift valley depth where plates open, metres
     rift_depth_m: 500.0           # the rift valley's depth where plates open, metres
-    character_wavelength_m: 250000.0  # size of the regions of plains or rough country (scaled)
-    coast_wavelength_m: 200000.0  # size of the stretches of smooth or rugged coast (scaled)
-    dunes: false                  # desert landforms on arid land (landforms); each costs only where it is
-    dune_scale: 1.0               # dune size, times Sandastray's (layers 42 m to 1.4 km), and height scale
+    roughness_region_wavelength_m: 250000.0  # size of the regions of plains or rough country (scaled)
+    coast_style_wavelength_m: 200000.0  # size of the stretches of smooth or rugged coast (scaled)
+    has_dunes: false              # desert landforms on arid land (landforms); each costs only where it is
+    dune_size_factor: 1.0         # dune size, times Sandastray's (layers 42 m to 1.4 km), and height scale
     dune_height_m: 200.0          # the dunes' height scale, metres (200: 100-150 m trough to crest)
-    tablelands: false             # tablelands in some regions of the arid uplands
+    has_tablelands: false         # tablelands in some regions of the arid uplands
     table_region_wavelength_m: 320000.0  # size of the regions that are tablelands or not (scaled)
-    stage_wavelength_m: 120000.0  # the size of the regions of one erosion stage and one height (scaled)
-    table_cell_m: 4000.0          # the tables' size, metres
-    spire_cell_m: 1200.0          # the spires' spacing, metres
-    stack_height_m: [200.0, 700.0]  # the tables' height above their valleys, metres, from region to region
+    erosion_stage_wavelength_m: 120000.0  # the size of the regions of one erosion stage and one height (scaled)
+    table_spacing_m: 4000.0       # the tables' size, metres
+    spire_spacing_m: 1200.0       # the spires' spacing, metres
+    table_height_range_m: [200.0, 700.0]  # the tables' height above their valleys, metres, from region to region
     table_top_relief_m: 25.0      # gentle hills on the tables' tops, metres
     hills_wavelength_m: 14000.0   # the hills' size, metres (not scaled)
     hills_octaves: 5              # their fractal detail (fbm octaves)
@@ -56,24 +53,26 @@ terrain:                          # its terrain (PlanetSpec); null: none (a star
     detail_wavelength_m: 900.0    # the small relief's size, metres (not scaled)
     detail_octaves: 8             # its fractal detail (fbm octaves)
     detail_height_m: 30.0         # its height, metres
-    feature_scale: null           # multiplier of the planetary-scale lengths; null = radius / REFERENCE_RADIUS_M
-  climate:                        # the climate's bias (ClimateParams): temperatures in C, humidity in [0, 1]
-    temperature_mean_c: 30.0      # sea-level temperature, planet mean
-    temperature_spread_c: 0.0     # amplitude of the regional variation
-    temperature_latitude_c: 0.0   # equator-to-pole contrast
-    lapse_rate_c_per_m: 0.0       # cooling per metre of altitude (6.5 C/km on Earth); this alone is what puts snow on peaks
-    humidity_mean: 0.0            # planet mean humidity
-    humidity_spread: 0.0          # amplitude of the regional variation
-    temperature_wavelength_m: 140000.0  # size of the regional temperature patches, metres
-    temperature_octaves: 4        # the temperature field's detail (fbm octaves)
-    humidity_wavelength_m: 105000.0  # same for humidity
-    humidity_octaves: 4           # the humidity field's detail (fbm octaves)
+    planetary_feature_scale: null  # multiplier of the planetary-scale lengths; null = radius / REFERENCE_RADIUS_M
   stamps: []                      # hand-made heightmaps (Stamp), in order
   paints: []                      # biome paint masks (Paint), in order
   density_paints: []              # vegetation density paint masks (DensityPaint), in order, over the procedural density
 mass_kg: 7.35e+22                 # kg (or density)
 atmosphere: null                  # its air; null = airless (needs terrain)
-clouds: null                      # its planet clouds; null = none (needs air)
-ocean: null                       # its sea's near look; null = the terrain draws its sea as flat water only
-ambient: [0.025, 0.025, 0.03]     # the sky light on its ground, linear: the sky's with air, next to nothing without
-exposure: 0.9                     # its terrain's exposure (shared tonemap)
+climate:                          # its temperatures, humidity and weather (ClimateLook); null: none (no terrain)
+  temperature:                    # the terrain's temperatures, degrees C (TemperatureParams)
+    sea_level_mean_c: 30.0        # the planet's mean temperature at sea level
+    regional_variation_c: 0.0     # the amplitude of its regional patches, plus or minus
+    equator_to_pole_difference_c: 0.0  # how much colder the poles are than the equator
+    altitude_cooling_c_per_m: 0.0  # cooling per metre of altitude (6.5 C/km on Earth): what puts snow on peaks
+    regional_wavelength_m: 140000.0  # the regional patches' size, metres (scaled with the radius)
+    regional_octaves: 4           # their fractal detail (fbm octaves)
+  humidity:                       # the terrain's humidity, in [0, 1] (HumidityParams)
+    planet_mean: 0.0              # the planet's mean humidity (0: airless, no weather)
+    regional_variation: 0.0       # the amplitude of its regional patches, plus or minus
+    regional_wavelength_m: 105000.0  # the regional patches' size, metres (scaled with the radius)
+    regional_octaves: 4           # their fractal detail (fbm octaves)
+  weather: null                   # what moves (WeatherLook); null: no weather (and no clouds)
+ocean: null                       # its sea's near look; null: no sea (none at sea level)
+ground_ambient_light: [0.025, 0.025, 0.03]  # the sky light on its ground, linear: the sky's with air, next to nothing without
+exposure: 0.9                     # its terrain's, sea's and clouds' exposure (shared tonemap)
