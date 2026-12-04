@@ -1,0 +1,195 @@
+# A volcanic world (Mustafar-like): black basalt and ash, rugged ranges, a
+# lava sea in its lowlands, red light through dusty air, grey ash clouds.
+radius_m: 600000.0                # its radius, metres (its terrain's too)
+terrain:                          # its terrain (PlanetSpec); null: none (a star)
+  name: volcanic                  # preset name, for display
+  seed: 11                        # noise seed; each seed is a different planet
+  has_vegetation: false           # false for a barren world (no grass, no forest)
+  day_length_h: 6.0               # sidereal rotation period, hours: with the radius it sets the weather's scales (Scales)
+  buoyancy_height_product_mps: 100.0  # buoyancy frequency times tropopause height N*H, m/s (100 on Earth)
+  elevation:                      # the relief (ElevationParams); planetary-scale lengths for a reference radius, scaled
+    warp_wavelength_m: 70000.0    # the domain warp bending every field (scaled), its size
+    warp_amplitude_m: 4200.0      # how far it bends them (scaled; amplitude / wavelength near 0.06, or folds)
+    continent_wavelength_m: 380000.0  # the continents' size (scaled)
+    continent_octaves: 5          # their fractal detail (fbm octaves)
+    ocean_fraction: 0.35          # the share of the surface under the sea
+    continent_curve:              # (c, metres) control points mapping the continental field
+    - [-1.0, -2500.0]
+    - [-0.35, -1800.0]
+    - [-0.12, -800.0]
+    - [-0.04, -60.0]
+    - [0.0, 0.0]
+    - [0.04, 60.0]
+    - [0.15, 400.0]
+    - [0.35, 1200.0]
+    - [1.0, 2600.0]
+    mountain_wavelength_m: 40000.0  # the ranges' ridge size (scaled)
+    mountain_octaves: 8           # their fractal detail (fbm octaves)
+    mountain_height_m: 6000.0     # height of the tallest crests
+    mountain_mask_wavelength_m: 140000.0  # at least ~3x the mountain wavelength, or a range is a single ridge
+    mountain_coverage_bias: 0.7   # raises (positive) or lowers the share of land that is mountain range
+    tectonic_plate_count: 20      # tectonic plates; 0 = none, the ranges then come from the noise mask alone
+    plate_warp_wavelength_m: 500000.0  # the warp bending plate edges (scaled); keep the ratio near 0.06
+    plate_warp_amplitude_m: 30000.0  # how far it bends them (scaled; amplitude / wavelength near 0.06)
+    mountain_belt_half_width_m: 80000.0  # half-width of the belt along a plate boundary
+    plate_coast_pull: 0.2         # pull of each plate's crust on the continental field, so that some coasts follow plate edges
+    convergent_edge_uplift: 0.3   # rise of the continental field along closing plate edges
+    ridge_height_m: 1200.0        # mid-ocean ridge height and rift valley depth where plates open, metres
+    rift_depth_m: 500.0           # the rift valley's depth where plates open, metres
+    roughness_region_wavelength_m: 250000.0  # size of the regions of plains or rough country (scaled)
+    coast_style_wavelength_m: 200000.0  # size of the stretches of smooth or rugged coast (scaled)
+    has_dunes: false              # desert landforms on arid land (landforms); each costs only where it is
+    dune_size_factor: 1.0         # dune size, times Sandastray's (layers 42 m to 1.4 km), and height scale
+    dune_height_m: 200.0          # the dunes' height scale, metres (200: 100-150 m trough to crest)
+    has_tablelands: false         # tablelands in some regions of the arid uplands
+    table_region_wavelength_m: 320000.0  # size of the regions that are tablelands or not (scaled)
+    erosion_stage_wavelength_m: 120000.0  # the size of the regions of one erosion stage and one height (scaled)
+    table_spacing_m: 4000.0       # the tables' size, metres
+    spire_spacing_m: 1200.0       # the spires' spacing, metres
+    table_height_range_m: [200.0, 700.0]  # the tables' height above their valleys, metres, from region to region
+    table_top_relief_m: 25.0      # gentle hills on the tables' tops, metres
+    hills_wavelength_m: 14000.0   # the hills' size, metres (not scaled)
+    hills_octaves: 5              # their fractal detail (fbm octaves)
+    hills_height_m: 1000.0        # their height, metres
+    detail_wavelength_m: 900.0    # the small relief's size, metres (not scaled)
+    detail_octaves: 8             # its fractal detail (fbm octaves)
+    detail_height_m: 90.0         # its height, metres
+    planetary_feature_scale: null  # multiplier of the planetary-scale lengths; null = radius / REFERENCE_RADIUS_M
+  stamps: []                      # hand-made heightmaps (Stamp), in order
+  paints: []                      # biome paint masks (Paint), in order
+  density_paints: []              # vegetation density paint masks (DensityPaint), in order, over the procedural density
+  volcanoes:                      # volcanoes pinned at lat/lon (Volcano); leave out for none
+    # base_radius_m: the cone's radius at its base; height_m: its summit above the ground at its centre;
+    # crater_radius_m, crater_depth_m: the crater at the summit; kind: dormant, lava_river or erupting
+    # outline_irregularity: how far its outline wanders from a circle, a share of base_radius_m (0: round, under 0.5);
+    # outline_lobes: the main bulges round it (with lobes + 1 and 2 x lobes + 1 smaller ones)
+    - {lat_deg: -6.4, lon_deg: 33.4, base_radius_m: 14000.0, height_m: 2500.0, crater_radius_m: 1200.0, crater_depth_m: 450.0, kind: erupting, outline_irregularity: 0.25, outline_lobes: 2}
+    - {lat_deg: -5.2, lon_deg: 30.4, base_radius_m: 9000.0, height_m: 2800.0, crater_radius_m: 700.0, crater_depth_m: 220.0, kind: lava_river, outline_irregularity: 0.25, outline_lobes: 2}
+    - {lat_deg: -8.2, lon_deg: 33.2, base_radius_m: 7000.0, height_m: 2000.0, crater_radius_m: 500.0, crater_depth_m: 160.0, kind: lava_river, outline_irregularity: 0.25, outline_lobes: 2}
+    - {lat_deg: -4.4, lon_deg: 28.6, base_radius_m: 6000.0, height_m: 1800.0, crater_radius_m: 600.0, crater_depth_m: 300.0, kind: dormant, outline_irregularity: 0.25, outline_lobes: 2}
+    - {lat_deg: 26.0, lon_deg: 119.0, base_radius_m: 18000.0, height_m: 5500.0, crater_radius_m: 1500.0, crater_depth_m: 600.0, kind: erupting, outline_irregularity: 0.25, outline_lobes: 2}
+  biome_tints:                    # per-biome albedo multipliers, linear (BiomeTints); leave out for the materials' own colours
+    snow: [1.0, 1.0, 1.0]         # snow (none here: too hot)
+    rock: [0.066, 0.074, 0.085]   # rock and cliffs: black basalt (its warm grey brought to about 0.01 neutral)
+    grass: [1.0, 1.0, 1.0]        # grass (none: barren)
+    forest: [1.0, 1.0, 1.0]       # forest floor (none: barren)
+    desert: [0.023, 0.04, 0.14]   # the barren lowlands: dark grey ash (the orange sand brought to about 0.016, a little cool against the orange sun)
+    beach: [0.019, 0.024, 0.052]  # the shore: black sand (about 0.016, a little cool)
+density_kg_m3: 5514.0             # kg/m3 (or mass)
+atmosphere:                       # its air; null = airless (needs terrain)
+  height_m: 60000.0               # top of the atmosphere above the ground radius
+  rayleigh_per_m: [3.5e-06, 2.9e-06, 2.4e-06]  # rayleigh scattering (r, g, b): blue sky, red sunsets
+  rayleigh_height_m: 8000.0       # its scale height
+  mie_per_m: 6.0e-06              # mie (aerosol) scattering: haze, the glow around the sun
+  mie_extinction_per_m: 9.0e-06   # mie extinction (scattering plus absorption)
+  mie_height_m: 3000.0            # its scale height
+  mie_anisotropy: 0.8             # mie anisotropy (forward scattering, 0-1)
+  scattered_sunlight_gain: 14.0   # radiance scale of the scattered sunlight
+  multiple_scattering_gain: 1.0   # scale of the light scattered more than once
+  ground_albedo: 0.04             # the ground's reflectance, bouncing sunlight back into the air (in the multiple scattering)
+  ozone_per_m: [2.0e-07, 1.2e-06, 3.0e-06]  # the ozone layer's absorption (r, g, b) per metre at its peak
+  ozone_altitude_m: 25000.0       # its peak's altitude
+  ozone_width_m: 15000.0          # its half-width: a tent, 0 beyond the peak +- this
+  sunlight_slant_radius_m: 6371000.0  # sunlight's slant through the air is taken as over a planet of this radius
+climate:                          # its temperatures, humidity and weather (ClimateLook); null: none (no terrain)
+  temperature:                    # the terrain's temperatures, degrees C (TemperatureParams)
+    sea_level_mean_c: 48.0        # the planet's mean temperature at sea level
+    regional_variation_c: 9.0     # the amplitude of its regional patches, plus or minus
+    equator_to_pole_difference_c: 20.0  # how much colder the poles are than the equator
+    altitude_cooling_c_per_m: 0.0065  # cooling per metre of altitude (6.5 C/km on Earth): what puts snow on peaks
+    regional_wavelength_m: 140000.0  # the regional patches' size, metres (scaled with the radius)
+    regional_octaves: 4           # their fractal detail (fbm octaves)
+  humidity:                       # the terrain's humidity, in [0, 1] (HumidityParams)
+    planet_mean: 0.3              # the planet's mean humidity (0: airless, no weather)
+    regional_variation: 0.35      # the amplitude of its regional patches, plus or minus
+    regional_wavelength_m: 105000.0  # the regional patches' size, metres (scaled with the radius)
+    regional_octaves: 4           # their fractal detail (fbm octaves)
+  weather:                        # what moves (WeatherLook); null: no weather (and no clouds)
+    seed: null                    # the jets', the systems' and the cover texture's seed; null: from the planet's seed
+    snapshot_time_s: 0.0          # the moment the weather is taken at, seconds (the systems stand; the clouds drift)
+    pressure_systems: true        # false for a weather without lows, highs or tropical cyclones
+    thermal_equator_lat_deg: 0.0  # latitude the weather's belts are centred on, degrees north (0: equinox; the seasons move it)
+    pins: []                      # presets and towers placed at lat/lon, the systems formed round them
+    upper_wind:                   # the wind near the tropopause, blowing the cirrus and the anvils (UpperWindLook)
+      jet_stream_by_latitude: null  # (|latitude| degrees, eastward wind) control points of a steady wind replacing the jets; null: the planet's own
+      pressure_system_wind_ratio: 0.8  # the lows' and highs' upper wind at its fastest, relative to the fastest jet's
+    clouds:                       # its clouds, the weather deciding their genera (CloudsLook); null: a clear sky (needs air)
+      noise_seed: null            # the seed of the noise shaping them; null: from the planet's
+      convective_base_altitude_m: 2200.0  # the convective clouds' base above sea level, metres
+      stratus_base_altitude_m: 900.0  # the stratiform clouds' base above sea level, metres
+      cover:                      # how much of the sky the low and middle clouds cover, and where (CloudCoverLook)
+        background_by_latitude: null  # (|latitude| degrees, coverage) control points of the fair-weather background; null: the planet's own
+        background_bias: -0.3     # added to the background: + cloudier, - clearer (0.1: about 10 points)
+        edge_softness: 0.1        # the half-width of the cover's threshold: small, sharp-edged decks; large, a softer cover
+        dry_air_factor: 0.8       # what the background is multiplied by where the air is dry
+        hot_desert_loss: 0.0      # the share of the cover hot, dry land loses
+        over_sea_gain: 0.05       # the cover added over the sea
+        windward_slope_gain: 0.3  # the cover added on a steep windward slope of humid land (taken in the lee)
+        windward_slope_scale: 0.03  # the slope along the wind (rise / run) giving 76 % of it
+        terrain_smoothing_wavelength_m: 60000.0  # the smallest relief and climate features the cover follows, metres
+        mesoscale_wavelength_m: 160000.0  # the largest feature of the cover's mesoscale texture (cloud streets, clusters), metres
+        mesoscale_strength: 0.4   # that texture's amplitude, in coverage
+      cirrus_family:              # the cirrus, cirrostratus and cirrocumulus, set here only (CirrusFamilyLook)
+        base_altitude_m: 11000.0  # their slab's base above sea level, metres (above the convective clouds)
+        thickness_m: 1500.0       # their slab's thickness, metres
+        background_by_latitude: null  # (|latitude| degrees, cover) control points of their background; null: the planet's own
+        background_bias: 0.0      # added to their background, as the cover's
+        pressure_system_share: 1.0  # the share of the systems' own cirrus (fronts' shields, cyclones' outflow) kept
+        mesoscale_strength: 0.3   # the amplitude of their cover's mesoscale texture
+      motion:                     # how they move with the game time (CloudWind); null: they stand
+        boiling_rate_factor: 1.0  # a factor on every genus's boiling rate (0: none)
+        morphing_rate_factor: 1.0  # a factor on the slow drift that morphs their shapes (0: none)
+      lighting:                   # how the clouds are lit, not the air (CloudLightingLook)
+        cloud_sunlight_gain: 2.8  # the clouds' direct sunlight gain
+        cloud_skylight_gain: 0.35  # the clouds' ambient sky light weight
+        cloud_base_skylight: 0.55  # the share of sky light reaching the clouds' base
+        cloud_albedo: [0.1, 0.095, 0.09]  # the clouds' colour, linear: what they send back times it (1: white; ash: grey)
+ocean: null                       # its sea of water's near look; null: none (its lowlands hold lava: below)
+lava:                             # its sea of lava (LavaLook); leave out for none
+  magma:                          # the lava's flowing, glowing surface (MagmaLook)
+    temperature_k: [650.0, 1450.0]  # the coolest and the hottest points' temperatures, [coolest, hottest]
+    contrast: 1.0                 # brightness: 1 physical (the cool crust black), less brighter
+    scales:                       # in priority order; size in metres here
+      # size: a feature's width (metres); weight: its share of the heat; period_s: one cycle of its flow
+      - {size_radii: 300.0, weight: 1.0, period_s: 11.25}  # rafts of crust and the channels between
+      - {size_radii: 45.0, weight: 0.6, period_s: 2.5}    # cracks in the crust
+      - {size_radii: 8.0, weight: 0.35, period_s: 0.75}   # the fine crackle, near
+    flow_texels: 2.0              # how far a cycle slides it along its slope (texels; a feature 4)
+    steering_noise_scale: 10.0    # its steering noise this many times larger
+    seed: 5                       # the scales' rotations' and repeat breakers' seed, in [0, 2^31)
+  emission_gain: 1.8              # the magma's light, times its mean (1: a white surface in the reference sunlight)
+  crust_albedo: [0.05, 0.045, 0.04]  # the cooled crust's albedo, linear (where the magma is cool)
+  crust_roughness: 0.7            # the crust's roughness, 0-1
+  shore_glow: [1.2, 0.25, 0.05]   # the lava's red light on the shore's ground at its level, linear
+  shore_glow_height_m: 40.0       # the height over which that light falls by e, metres
+  river_current_texels: 3.0       # how far a river's crust slides down it each flow cycle, texels (a feature 4; 0: still)
+  heat_shimmer:                   # the air shimmering over it (HeatShimmer); leave out for still air
+    strength_px: 2.5              # the most a pixel moves, pixels of a 1440-line view
+    max_distance_m: 3000.0        # how far the heat is seen, metres (it fades out toward it)
+    rise_px: 60.0                 # how far above the hot ground the air shimmers, pixels of a 1440-line view
+    speed: 1.5                    # the eddies' drift upward, their size a second
+  seep:                           # lava seeping down the lava_river volcanoes' upper flanks (LavaSeep); leave out for none
+    lanes: 48                     # the lanes round the cone (a rivulet's place in each)
+    active_share: 0.3             # the share of the lanes that hold one, 0-1
+    width_m: [6.0, 20.0]          # (narrowest, widest) a rivulet's width, metres
+    reach: 0.5                    # the longest runs down the flank, a share of it from the rim to the base
+    gain: 1.5                     # their light, times the lava's emission_gain
+    speed_mps: 4.0                # how fast the pulses run down them, metres a second
+    pulse_m: 60.0                 # the pulses' spacing down a rivulet, metres
+  spatter:                        # incandescent bombs thrown from the craters' lakes (LavaSpatter); leave out for none
+    bombs: 1200                   # an erupting volcano's bombs a cycle (a lava_river one's 30 %)
+    launch_speed_mps: [80.0, 220.0]  # (slowest, fastest) launch, metres a second
+    spread_deg: 20.0              # the widest a bomb leaves the vertical, degrees
+    gravity_mps2: 39.24           # what pulls them down, m/s2 (4 g: twice as fast on the same arcs)
+    size_m: [1.5, 6.0]            # (smallest, largest) a bomb's size, metres
+    bursts: 6                     # the bursts a cycle throws them in
+    cycle_s: 12.0                 # the cycle, seconds (>= 2 x the fastest launch / gravity)
+    vent_share: 0.25              # how far from the crater's centre they leave, a share of the lake's radius
+    cooling_s: 7.5                # from bright orange to dull red, seconds
+    gain: 6.0                     # their light, times the lava's emission_gain
+    max_distance_m: 60000.0       # drawn within this distance of their vent, metres
+  glow:                           # its light on the clouds over it and the ground round it (LavaGlow); leave out for none
+    cloud_gain: 0.5               # on the clouds' undersides, times its mean radiance and the share of lava below
+    ground_gain: 2.5              # on the ground, likewise (flat ground sees it mostly through the air and clouds lit by it)
+ground_ambient_light: [0.5, 0.15, 0.07]  # the sky light on its ground, linear: the sky's with air, next to nothing without
+exposure: 0.9                     # its terrain's, sea's and clouds' exposure (shared tonemap)

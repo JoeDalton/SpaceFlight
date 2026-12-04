@@ -56,14 +56,15 @@ def test_scene_factory_knows_the_solar_system():
 
 def test_the_world_file_is_the_solar_system():
     """The home planet with its air, clouds and sea, its airless moon, an ice
-    planet and its ring, and the Sun (a body without terrain, with a star
+    planet and its ring, a lava planet and the Sun (a body without terrain, with a star
     block): all defined by the file."""
     world = parse_world(SceneSolarSystem.WORLD_PATH)
-    planet, moon, ice, sun = world.bodies
-    assert [planet.name, moon.name, ice.name, sun.name] == [
+    planet, moon, ice, volcanic, sun = world.bodies
+    assert [planet.name, moon.name, ice.name, volcanic.name, sun.name] == [
         "planet",
         "moon",
         "ice",
+        "volcanic",
         "sun",
     ]
     assert sun.spec is None and sun.star is not None
