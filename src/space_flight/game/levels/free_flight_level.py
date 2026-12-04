@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING
 from space_flight.game.levels import mission3_level as mission3
 from space_flight.game.levels.common import build_upfront
 from space_flight.game.scenario import WaveSpec
+from space_flight.scenes.scenes import SceneSolarSystem
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -35,6 +36,24 @@ PLAYER_SQUADRON = WaveSpec(
     spawn_orientation=PLAYER_ORIENTATION,
     formation="arrowhead",
 )
+
+
+# The player's one-time tour, in order: (body, latitude, longitude, altitude
+# above sea level in metres), well above the relief, then a point of the ice
+# planet's ring (radius from its axis, angle around it, height above its plane).
+TOUR_BODIES = [
+    ("planet", 0.0, 0.0, 10_000.0),
+    ("moon", 0.0, 0.0, 10_000.0),
+    ("volcanic", -6.4, 33.4, 15_000.0),
+    ("ice", 0.0, 0.0, 20_000.0),
+]
+TOUR_RING = ("ring", 7_500_000.0, 0.0, 0.0)
+TOUR = [SceneSolarSystem.body_position(*p) for p in TOUR_BODIES] + [
+    SceneSolarSystem.field_position(*TOUR_RING)
+]
+# The bodies are millions of metres apart: generous arrival and marker sizes.
+TOUR_ARRIVAL_RADIUS_M = 3_000.0
+TOUR_MARKER_RADIUS_M = 1_000.0
 
 
 def build_free_flight_upfront(game: FlightState):
@@ -69,6 +88,11 @@ def free_flight_mission(m: Mission) -> Iterator[None]:
     """
     yield from m.wait(2.5)
     m.hint("Explore the world freely!")
+    m.player_waypoints(
+        TOUR,
+        arrival_radius_m=TOUR_ARRIVAL_RADIUS_M,
+        marker_radius_m=TOUR_MARKER_RADIUS_M,
+    )
 
     squadron = m.spawn(PLAYER_SQUADRON)
     yield from m.wait_until(lambda: len(squadron.pawns()) == PLAYER_SQUADRON.size)

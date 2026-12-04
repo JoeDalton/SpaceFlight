@@ -473,3 +473,33 @@ def test_scene_without_a_world_tracks_nothing():
     from panda3d.core import NodePath
 
     Scene(game=None).track_model(NodePath("ship_node"))  # no error
+
+
+# ---------------------------------------------------------------------------
+# Positions on the bodies and the ring
+# ---------------------------------------------------------------------------
+
+
+def test_body_position_is_lat_lon_alt_on_the_body():
+    ice = next(
+        b for b in parse_world(SceneSolarSystem.WORLD_PATH).bodies if b.name == "ice"
+    )
+    centre = np.asarray(ice.position_m)
+    pole = np.asarray(SceneSolarSystem.body_position("ice", 90.0, 0.0, 1000.0))
+    assert np.allclose(pole - centre, [0.0, 0.0, ice.radius_m + 1000.0])
+    east = np.asarray(SceneSolarSystem.body_position("ice", 0.0, 90.0, 0.0))
+    assert np.allclose(east - centre, [0.0, ice.radius_m, 0.0])
+    with pytest.raises(KeyError):
+        SceneSolarSystem.body_position("nowhere", 0.0, 0.0, 0.0)
+
+
+def test_field_position_lies_in_the_rings_plane():
+    ring = parse_world(SceneSolarSystem.WORLD_PATH).fields[0]
+    offset = np.asarray(
+        SceneSolarSystem.field_position("ring", 7.5e6, 40.0)
+    ) - np.asarray(ring.position_m)
+    axis = np.asarray([0.25, 0.1, 1.0]) / np.linalg.norm([0.25, 0.1, 1.0])
+    assert np.linalg.norm(offset) == pytest.approx(7.5e6)
+    assert abs(offset @ axis) < 1e-3
+    with pytest.raises(KeyError):
+        SceneSolarSystem.field_position("nowhere", 1.0, 0.0)

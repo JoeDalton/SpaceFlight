@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Tip vortex trails when turning hard in atmosphere #201
 - A simple ship previewer #201
 - A new lava planet from WorldBuilder 0.8.0 #205
+- A touristic tour with waypoints in FreeFlight #205
 
 ### Changed
 

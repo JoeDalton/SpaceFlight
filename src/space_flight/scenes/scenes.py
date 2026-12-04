@@ -10,8 +10,9 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 from world_builder import load_world, parse_world
+from world_builder.asteroids.motion import rotate
 from world_builder.asteroids.spec import KeepOut
-from world_builder.terrain.chart import BodyChart
+from world_builder.terrain.chart import BodyChart, dirs_from_latlon
 
 from space_flight import (
     DATAFILES_PATH,
@@ -454,10 +455,64 @@ class SceneSolarSystem(SceneWorld):
 
     @classmethod
     @functools.cache
+    def world_spec(cls):
+        """:return: The parsed world file (no window needed)"""
+        return parse_world(cls.WORLD_PATH)
+
+    @classmethod
     def level_frame(cls) -> BodyChart:
         """:return: The chart of the body called PLANET in the world file
         (chart to world)"""
-        return parse_world(cls.WORLD_PATH).chart(cls.PLANET)
+        return cls.world_spec().chart(cls.PLANET)
+
+    @classmethod
+    def body_position(
+        cls, body: str, lat_deg: float, lon_deg: float, alt_m: float
+    ) -> list[float]:
+        """
+        Computes global world coordinates from body, latitude, longitude and altitude
+
+        TODO: Move to WorldBuilder
+
+        :param body: A body's name in the world file
+        :param lat_deg: Latitude, degrees north
+        :param lon_deg: Longitude, degrees east
+        :param alt_m: Altitude above the body's reference radius (sea level),
+            not above the terrain
+        :return: The world position
+        :raises KeyError: For a name that is not a body's
+        """
+        for look in cls.world_spec().bodies:
+            if look.name == body:
+                direction = dirs_from_latlon(lat_deg, lon_deg)[0]
+                centre = np.asarray(look.position_m, dtype=float)
+                return (centre + (look.radius_m + alt_m) * direction).tolist()
+        raise KeyError(body)
+
+    @classmethod
+    def field_position(
+        cls, field: str, radius_m: float, angle_deg: float, z_m: float = 0.0
+    ) -> list[float]:
+        """
+        A point of a ring field, which lies in the field's own xy plane
+        (tilted in the world by the world file).
+
+        TODO: Move to WorldBuilder
+
+        :param field: A field's name in the world file
+        :param radius_m: Distance from the ring's axis
+        :param angle_deg: Angle around the axis, from the field's x axis
+        :param z_m: Height above the ring's plane, along its axis
+        :return: The world position
+        :raises KeyError: For a name that is not a field's
+        """
+        for look in cls.world_spec().fields:
+            if look.name == field:
+                angle = math.radians(angle_deg)
+                local = [radius_m * math.cos(angle), radius_m * math.sin(angle), z_m]
+                offset = rotate(look.orientation, local)
+                return (np.asarray(look.position_m, dtype=float) + offset).tolist()
+        raise KeyError(field)
 
     def __init__(self, game: FlightState):
         super().__init__(game=game)

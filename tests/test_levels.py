@@ -792,3 +792,12 @@ def test_mission2_killing_the_revealed_smuggler_is_not_a_civilian_loss(game, spa
     kill_all(game, [dorn])
     advance(game, m, 1)
     assert game.end_level_calls == []
+
+
+def test_free_flight_tour_goes_planet_moon_volcanic_ice_then_ring():
+    from space_flight.game.levels import free_flight_level as ff
+    from space_flight.scenes.scenes import SceneSolarSystem
+
+    assert [b[0] for b in ff.TOUR_BODIES] == ["planet", "moon", "volcanic", "ice"]
+    assert len(ff.TOUR) == 5
+    assert ff.TOUR[4] == SceneSolarSystem.field_position(*ff.TOUR_RING)
