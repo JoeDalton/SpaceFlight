@@ -96,7 +96,7 @@ COMMON_ASSETS_TO_LOAD: dict[Path, dict[str, Any]] = {
     DATAFILES_PATH / "sounds/weapons/XWING_BLASTER.wav": {"type": "3d_sound"},
     DATAFILES_PATH / "sounds/weapons/YWING_BLASTER.wav": {"type": "3d_sound"},
     DATAFILES_PATH / "sounds/weapons/AA_TURRET_BLASTER.wav": {"type": "3d_sound"},
-    # Ship engine sounds
+    # Ship engine sounds - exterior
     DATAFILES_PATH / "sounds/engines/capital_ships/test_capital_ext.ogg": {
         "type": "3d_sound"
     },
@@ -106,6 +106,8 @@ COMMON_ASSETS_TO_LOAD: dict[Path, dict[str, Any]] = {
     DATAFILES_PATH / "sounds/engines/a-wing/aw_ext_med.ogg": {"type": "3d_sound"},
     DATAFILES_PATH / "sounds/engines/x-wing/xw_ext_med.ogg": {"type": "3d_sound"},
     DATAFILES_PATH / "sounds/engines/y-wing/yw_ext_med.ogg": {"type": "3d_sound"},
+    DATAFILES_PATH / "sounds/engines/nubian_n1/n1_ext_med.ogg": {"type": "3d_sound"},
+    # Ship engine sounds - interior
     DATAFILES_PATH / "sounds/engines/common/jump_hyperspace.wav": {
         "type": "sound",
         "interior": True,
