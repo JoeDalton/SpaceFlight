@@ -38,12 +38,12 @@ sub_systems:
   # Shield generators: the two bridge domes, together projecting the shared
   # shield below (see docs/source/subsystems.md).
   shield_generators:
-    - relative_position: [91.0, -615.0, 322.0]
-      hit_box_radius_m: 20.0
+    - relative_position: [105.0, -615.0, 308.5]
+      hit_box_radius_m: 21.0
       health: 3000.0
       explosion_scale: 60.0
-    - relative_position: [-91.0, -615.0, 322.0]
-      hit_box_radius_m: 20.0
+    - relative_position: [-105, -615.0, 308.5]
+      hit_box_radius_m: 21.0
       health: 3000.0
       explosion_scale: 60.0
 

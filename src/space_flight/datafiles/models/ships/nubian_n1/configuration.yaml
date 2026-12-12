@@ -20,7 +20,7 @@ hit_box_radius_m: 6.0
 laser_base_range_m: 1500
 laser_color: green
 laser_fire_rate: 7.5
-cannon_positions: [[-0.55, 14, -0.5], [0.55, 14, -0.5]]
+cannon_positions: [[-0.55, 16, -0.5], [0.55, 16, -0.5]]
 # Wingtip vortices when turning hard in the air (body frame: X right, Y forward, Z up)
 wingtip_vortex_positions: [[-5.4, -2, -1.2], [5.4, -2, -1.2]]
 ordnance_launcher_position: [0, 0, -1]
@@ -52,7 +52,7 @@ death_spin_duration_s: 2.5
 death_max_tumble_rate_degps: 400.0
 cockpit_spark_emitters: models/ships/x-wing/cockpit/spark_emitters.yaml
 
-exterior_engine_sound: sounds/engines/x-wing/xw_ext_med.ogg
+exterior_engine_sound: sounds/engines/nubian_n1/n1_ext_med.ogg
 interior_engine_sound: sounds/engines/x-wing/xw_int_med.ogg
 
 # How the 3D models sit on the ship's node (see actors/ship_model.py), per model:

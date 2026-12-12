@@ -12,7 +12,7 @@ import numpy as np
 from world_builder import load_world, parse_world
 from world_builder.asteroids.motion import rotate
 from world_builder.asteroids.spec import KeepOut
-from world_builder.terrain.chart import BodyChart, dirs_from_latlon
+from world_builder.utils.chart import BodyChart, dirs_from_latlon
 
 from space_flight import (
     DATAFILES_PATH,

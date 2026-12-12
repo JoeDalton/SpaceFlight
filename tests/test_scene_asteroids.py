@@ -390,7 +390,8 @@ def test_the_field_is_solid_to_a_laser(spaceflight_app):
         except native.NativeCollisionError as error:
             pytest.skip(f"No native collision: {error}")
         # Headless: no camera, nothing drawn, the rocks still held and solid
-        for _ in range(20):
+        # (a big field fills over frames: WorldBuilder budgets each one)
+        for _ in range(200):
             field.update(np.zeros(3), np.zeros(3), cameras=[])
             if not field.loading:
                 break

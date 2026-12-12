@@ -117,7 +117,7 @@ class TestScalePresets:
         assert state.working_config["mirror"]["scale"] == 0.33
 
     def test_an_unchanged_scale_stores_nothing(self, state):
-        state.set_scale_value(("world", "render", "scale"), 1.0)
+        state.set_scale_value(("world", "render", "scale"), 0.77)
         assert state.working_config["world"]["overrides"] == {}
 
 
@@ -168,14 +168,15 @@ class TestMakeRowData:
         assert rows[mode + 1]["path"] == ("world", "display", "frame_cap")
 
     def test_the_views_render_rows_follow_the_display(self, state):
-        """WorldBuilder's render section, near the top: no preset (it has no
-        levels), its knobs in the schema's order, the scale as a preset
-        drop-down, the upscaler as an FSR 1 checkbox."""
+        """WorldBuilder's render section, near the top: its preset, its knobs
+        in the schema's order, the scale as a preset drop-down, the upscaler
+        as an FSR 1 checkbox."""
         rows = state.make_row_data()
         start = next(i for i, r in enumerate(rows) if r["kind"] == "mode") + 2
         assert rows[start]["kind"] == "header"
-        kinds = [(r["kind"], r["path"][-1]) for r in rows[start + 1 : start + 7]]
+        kinds = [(r["kind"], r["path"][-1]) for r in rows[start + 1 : start + 8]]
         assert kinds == [
+            ("world_level", "render"),
             ("scale_preset", "scale"),
             ("discrete", "msaa"),
             ("world_knob", "fxaa"),
@@ -183,8 +184,8 @@ class TestMakeRowData:
             ("world_knob", "sharpness"),
             ("world_knob", "heat_shimmer"),
         ]
-        assert rows[start + 4]["label"] == "FSR 1"
-        assert rows[start + 7]["text"] == _section_label("mirror")
+        assert rows[start + 5]["label"] == "FSR 1"
+        assert rows[start + 8]["text"] == _section_label("mirror")
 
     def test_the_mirror_rows(self, state):
         rows = state.make_row_data()
@@ -228,8 +229,11 @@ class TestMakeRowData:
     def test_world_presets_whole_then_per_section(self, state):
         paths = [r["path"] for r in state.make_row_data() if r["kind"] == "world_level"]
         sections = [
-            s["id"] for s in WorldSettings.schema()["sections"] if s["levelled"]
+            s["id"]
+            for s in WorldSettings.schema()["sections"]
+            if s["levelled"] and s["id"] != "render"  # shown near the top
         ]
+        paths.remove(("world", "render"))
         assert paths == [("world",)] + [("world", s) for s in sections]
 
     def test_section_header_precedes_its_preset_and_knobs(self, state):
@@ -453,15 +457,15 @@ class TestFsrSwitch:
     PATH = ("world", "render", "upscaler")
 
     def test_checked_is_fsr1_unchecked_bilinear(self, state):
-        state.on_checkbox_toggle(1, self.PATH)
-        assert WorldSettings.from_dict(state.working_config["world"]).render.fsr
         state.on_checkbox_toggle(0, self.PATH)
         assert not WorldSettings.from_dict(state.working_config["world"]).render.fsr
+        state.on_checkbox_toggle(1, self.PATH)
+        assert WorldSettings.from_dict(state.working_config["world"]).render.fsr
         assert state.working_config["world"]["overrides"] == {}
 
     def test_the_unchanged_value_stores_nothing(self, state):
         """A checkbox reports its value when built: no override."""
-        state.on_checkbox_toggle(0, self.PATH)
+        state.on_checkbox_toggle(1, self.PATH)
         assert state.working_config["world"]["overrides"] == {}
 
 
@@ -545,7 +549,7 @@ class TestOnDiscreteSlider:
 def test_the_view_msaa_slider_at_its_value_stores_nothing(state):
     """A slider reports its value when built: no world override."""
     path = ("world", "render", "msaa")
-    state.sliders = {path: mock_slider(0.0)}
+    state.sliders = {path: mock_slider(3.0)}
     state.slider_value_labels = {path: MagicMock()}
     state.on_discrete_slider(path)
     assert state.working_config["world"]["overrides"] == {}
