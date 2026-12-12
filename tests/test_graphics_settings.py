@@ -40,7 +40,7 @@ _VALID = {
         "preset": "mid",
         "overrides": {
             "terrain": {"detail_far": 3000.0},
-            "render": {"scale": 0.67, "msaa": "4x", "upscaler": "FSR 1"},
+            "render": {"msaa": "8x"},
         },
     },
 }
@@ -359,8 +359,8 @@ class TestMigrateRender:
 
     def test_the_old_defaults_override_nothing(self):
         config = {
-            "render": {"scale": 1.0},
-            "antialiasing": {"msaa": 0, "fxaa": False},
+            "render": {"scale": 0.77},
+            "antialiasing": {"msaa": 8, "fxaa": False},
             "world": dict(_HIGH),
         }
         _get_render_settings(config)
@@ -372,7 +372,7 @@ class TestMigrateRender:
 
     def test_an_unusable_msaa_keeps_the_worlds(self):
         out = GraphicsSettings.sanitise({"antialiasing": {"msaa": 3}})
-        assert WorldSettings.from_dict(out["world"]).render.msaa == 0
+        assert WorldSettings.from_dict(out["world"]).render.msaa == 8
 
     def test_the_world_sections_own_values_win(self):
         world = {

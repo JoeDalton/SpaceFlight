@@ -10,7 +10,7 @@ from unittest.mock import MagicMock
 
 import pytest
 from panda3d.core import FrameBufferProperties, NodePath, PerspectiveLens, Texture
-from world_builder.post import FSR1, RenderSettings
+from world_builder.post import BILINEAR, FSR1, RenderSettings
 
 from space_flight import CAMERA_FAR_M
 from space_flight.ui import rear_view_mirror
@@ -96,8 +96,8 @@ def test_the_mirror_card_size_follows_the_window_height():
 @pytest.mark.parametrize(
     "render,chained",
     [
-        (RenderSettings(), False),
-        (RenderSettings(msaa=4), False),
+        (RenderSettings(upscaler=BILINEAR), False),
+        (RenderSettings(upscaler=BILINEAR, msaa=4), False),
         (RenderSettings(fxaa=True), True),
         (RenderSettings(upscaler=FSR1, msaa=4), True),
     ],

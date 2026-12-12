@@ -117,7 +117,9 @@ class Destructible:
 
     def __del__(self):
         if DEBUG_DELETION:
-            LOGGER.info(f"Destroyed destructible object: {self.name}")
+            LOGGER.info(
+                f"Destroyed destructible object: {getattr(self, 'name', '<unnamed>')}"
+            )
 
 
 class Destructibles:

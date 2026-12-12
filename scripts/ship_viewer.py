@@ -418,7 +418,7 @@ class ShipViewer(ShowBase):
         planet = next(body for body in spec.bodies if body.name == WORLD_BODY)
         planet = dataclasses.replace(
             planet,
-            clouds=None,
+            climate=dataclasses.replace(planet.climate, weather=None),
             ocean=None,
             position_m=(0.0, 0.0, -(planet.spec.radius_m + WORLD_ALTITUDE_M)),
         )
