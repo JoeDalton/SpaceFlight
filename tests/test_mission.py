@@ -15,7 +15,9 @@ from mission_fakes import (
     FakeHangar,
     MockBot,
     advance,
+    depart_all,
     kill_all,
+    live,
     patch_engine,
 )
 
@@ -1219,3 +1221,129 @@ def test_formation_slots_follow_the_spec_frame(mission, spawned):
     slot = wave.formation.relative_positions[1]
     expected = np.array([-slot[1], slot[0], slot[2]])
     assert np.allclose(spawned[1].pawn.position, expected)
+
+
+# --------------------------------------------------------------------------
+# Named campaign NPCs bound to a wave's pawns
+# --------------------------------------------------------------------------
+
+RED = ["Red 2", "Red 3", "Red 4"]
+
+
+def test_bind_npcs_marks_killed_once(game, mission, spawned):
+    wave = mission.wave(WAVE)
+    mission.bind_npcs(wave, RED)
+    advance(game, mission, 1)
+    assert mission.campaign.working.npcs == {}  # waits for the wave to spawn
+    wave.spawn()
+    advance(game, mission, 1)
+    kill_all(game, live(game, spawned, "wave")[1:2])
+    advance(game, mission, 5)
+    npcs = mission.campaign.working.npcs
+    assert npcs == {"Red 3": False}
+    [record] = mission.campaign.choices
+    assert (record.key, record.label) == ("npc:Red 3", "Red 3 was killed")
+
+
+def test_bind_npcs_ignores_jumped_out(game, mission, spawned):
+    wave = mission.wave(WAVE).spawn()
+    mission.bind_npcs(wave, RED)
+    advance(game, mission, 1)
+    depart_all(game, live(game, spawned, "wave"))
+    advance(game, mission, 1)
+    assert mission.campaign.working.npcs == {}
+    assert mission.campaign.choices == []
+
+
+def test_bind_npcs_unnamed_slots_and_no_label(game, mission, spawned):
+    wave = mission.wave(WAVE).spawn()
+    mission.bind_npcs(wave, [None, "Red 3"], label=None)
+    advance(game, mission, 1)
+    kill_all(game, live(game, spawned, "wave"))
+    advance(game, mission, 0.1)
+    assert set(mission.campaign.working.npcs) == {"Red 3"}
+    assert mission.campaign.choices == []
+
+
+def test_bind_npcs_rejects_more_names_than_ships(mission):
+    with pytest.raises(ValueError):
+        mission.bind_npcs(mission.wave(WAVE), ["a", "b", "c", "d"])
+
+
+# --------------------------------------------------------------------------
+# In-flight comms choices (m.choose)
+# --------------------------------------------------------------------------
+
+SPARE_OPTIONS = [("spare", "Let them go"), ("kill", "Open fire")]
+
+
+def run_choice(game, mission, after_s, **kwargs):
+    """Run a mission asking "Spare them?", advance after_s; returns its answer box."""
+    result = {}
+
+    def body(m):
+        result["choice"] = yield from m.choose(
+            "Spare them?", SPARE_OPTIONS, key="convoy", **kwargs
+        )
+
+    mission.run(body)
+    advance(game, mission, after_s)
+    return result
+
+
+def test_choose_returns_picked_value_and_logs(game, mission):
+    result = run_choice(game, mission, 1, speaker="Red Leader")
+    prompt = game.comms_prompt
+    assert prompt.is_open
+    assert prompt.labels == ["Let them go", "Open fire"]
+    assert prompt.speaker == "Red Leader"
+    assert game.hud.chatter[-1][0] == "Red Leader: Spare them?"
+    prompt.pick(1)
+    advance(game, mission, 0.1)
+    assert result["choice"] == "kill"
+    assert not prompt.is_open
+    last = mission.campaign.choices[-1]
+    assert (last.key, last.value, last.label) == ("choice:convoy", "kill", "Open fire")
+
+
+def test_choose_timeout_returns_default(game, mission):
+    result = run_choice(game, mission, 6, timeout_s=5, default="spare")
+    assert result["choice"] == "spare"
+    assert not game.comms_prompt.is_open
+    last = mission.campaign.choices[-1]
+    assert (last.value, last.label) == ("spare", "Let them go (no answer)")
+
+
+def test_choose_without_timeout_waits(game, mission):
+    result = run_choice(game, mission, 60)
+    assert "choice" not in result
+    assert game.comms_prompt.is_open
+
+
+@pytest.mark.parametrize(
+    "options, kwargs",
+    [
+        ([("a", "A")], {}),
+        ([(str(i), str(i)) for i in range(5)], {}),
+        (SPARE_OPTIONS, {"timeout_s": 5}),
+        (SPARE_OPTIONS, {"timeout_s": 5, "default": "nope"}),
+    ],
+)
+def test_choose_rejects_bad_options(mission, options, kwargs):
+    with pytest.raises(ValueError):
+        next(mission.choose("?", options, key="k", **kwargs))
+
+
+@pytest.mark.parametrize("ending", ["defeat", "death"])
+def test_prompt_closed_when_the_level_ends(game, mission, ending):
+    """Ended by the mission or by the player's death: no answer is logged."""
+    result = run_choice(game, mission, 1)
+    if ending == "death":
+        game.outcome = "death"
+        advance(game, mission, 0.1)
+    else:
+        mission.defeat()
+        advance(game, mission, LEVEL_END_DELAY_S + 1)
+        assert result["choice"] is None
+    assert not game.comms_prompt.is_open
+    assert mission.campaign.choices == []

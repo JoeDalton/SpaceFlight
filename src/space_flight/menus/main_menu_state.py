@@ -10,29 +10,35 @@ class MainMenuState(BaseState):
     """
     Top-level menu state shown at application start.
 
-    Presents three buttons — *Play*, *Settings*, and *Quit Game* — and
-    delegates navigation to the state manager.
+    Presents *Campaign*, *Levels* (every level, standalone, Free Flight
+    included), *Settings* and *Quit Game*, and delegates navigation to the
+    state manager.
     """
 
     def enter(self):
         """
-        Create and display the three main menu buttons.
+        Create and display the main menu buttons.
         """
         self.buttons = make_button_column(
             self.app,
             [
-                ("Play", self.choose_level),
+                ("Campaign", self.campaign),
+                ("Levels", self.choose_level),
                 ("Settings", self.enter_settings),
                 ("Quit Game", self.quit_game),
             ],
-            top_z=0.3,
-            step=0.3,
+            top_z=0.5,
+            step=0.25,
         )
-        self.play_button, self.settings_button, self.quit_button = self.buttons
         self.menu_navigator = MenuNavigator(
-            self.app,
-            [[self.play_button], [self.settings_button], [self.quit_button]],
+            self.app, [[button] for button in self.buttons]
         )
+
+    def campaign(self):
+        """
+        Navigate to the campaign saves.
+        """
+        self.app.state_manager.replace(self.app.state_manager.CAMPAIGN_SLOTS_MENU_STATE)
 
     def choose_level(self):
         """

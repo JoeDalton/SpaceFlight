@@ -341,3 +341,16 @@ def test_scroll_to_row_above_shows_it_with_margin(scroll_list):
 def test_scroll_to_clamps_to_range(scroll_list):
     scroll_list.scroll_to(19)
     assert scroll_list.v_scrollbar["value"] == pytest.approx(1.5)
+
+
+def test_a_list_short_enough_to_fit_builds_without_a_scrollbar(spaceflight_app):
+    scroll_list = ScrollableList(
+        spaceflight_app, row_height=0.1, frame_top=0.5, frame_bottom=-0.5
+    )
+    try:
+        scroll_list.rebuild(2)
+        assert scroll_list.v_scrollbar.isHidden()
+        scroll_list.rebuild(30)
+        assert not scroll_list.v_scrollbar.isHidden()
+    finally:
+        scroll_list.destroy()

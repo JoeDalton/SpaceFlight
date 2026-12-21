@@ -136,7 +136,7 @@ level end).
   the level registry `space_flight.game.levels.LEVELS` (see
   [docs/game.md](game.md#levels)), so it can't drift from what `FlightState`
   can build. Selecting a level shows its description and a *Start Game*
-  button (and moves the navigation focus to it), which sets `app.configuration["selected_level"]` and replaces the
+  button (and moves the navigation focus to it), which sets `app.launch_context` (a standalone launch of it) and replaces the
   current state with `GAME_STATE`.
 - **[`settings_menu_state.py`](../../src/space_flight/menus/settings_menu_state.py)** —
   `SettingsMenuState` is a landing screen (reached from the main and pause

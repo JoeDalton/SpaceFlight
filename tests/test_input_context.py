@@ -4,6 +4,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from space_flight import THROTTLE_BOOST_VALUE, WARP_CRUISE_THROTTLE
+from space_flight.ui.comms_choice import CommsPrompt
 from space_flight.ui.input_context import (
     MENU_REPEAT_DELAY,
     MENU_REPEAT_INTERVAL,
@@ -61,6 +62,7 @@ def make_game(device_bindings=None, gamepad_bindings=None, joystick_bindings=Non
         },
     }
     game.game_time.get_time_step.return_value = 0.016
+    game.comms_prompt = CommsPrompt()
     return game
 
 
@@ -1593,3 +1595,45 @@ def test_hyperspace_ctx_refresh_bindings():
     on_trigger.assert_not_called()
     ctx.consume(make_state(buttons={"enter": True}))
     on_trigger.assert_called_once()
+
+
+# ---------------------------------------------------------------------------
+# Comms choices: picked by their keys, over the d-pad's other actions
+# ---------------------------------------------------------------------------
+
+
+COMMS_KEYBOARD = {"comms_choice_1": "f1", "comms_choice_2": "f2", "loop_target": ","}
+COMMS_GAMEPAD = {
+    "comms_choice_1": "gamepad_dpad_up",
+    "comms_choice_2": "gamepad_dpad_right",
+    "comms_choice_3": "gamepad_dpad_down",
+    "comms_choice_4": "gamepad_dpad_left",
+    "loop_target": "gamepad_dpad_right",
+    "loop_target_reverse": "gamepad_dpad_left",
+    "point_target": "gamepad_dpad_up",
+    "radial_menu": "gamepad_dpad_down",
+}
+
+
+@pytest.mark.parametrize("key", ["gamepad_dpad_right", "f2"])
+def test_comms_choice_key_picks_and_suppresses_dpad_actions(key):
+    ctx, game, player = make_flight_ctx(COMMS_KEYBOARD, COMMS_GAMEPAD)
+    radial = MagicMock()
+    ctx.radial_menu_factory = radial
+    prompt = game.comms_prompt
+    prompt.open("?", ["a", "b", "c", "d"])
+    ctx.handle_actions(make_state(buttons={key: True}))
+    assert prompt.picked == 1
+    player.loop_target.assert_not_called()
+    ctx.handle_actions(
+        make_state(buttons={"gamepad_dpad_up": True, "gamepad_dpad_down": True})
+    )
+    player.point_target.assert_not_called()
+    radial.assert_not_called()
+
+
+def test_dpad_actions_work_while_no_prompt_is_open():
+    ctx, game, player = make_flight_ctx(COMMS_KEYBOARD, COMMS_GAMEPAD)
+    ctx.handle_actions(make_state(buttons={"gamepad_dpad_right": True}))
+    player.loop_target.assert_called_once_with(1)
+    assert game.comms_prompt.picked is None

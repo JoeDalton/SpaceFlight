@@ -252,7 +252,9 @@ class ScrollableList:
             self.content.setZ(frame_h - half_row + self.v_scrollbar["value"])
 
         self.v_scrollbar = DirectScrollBar(
-            range=(0, scrollable),
+            # A zero range trips a PGSliderBar assertion: a list that fits
+            # gets a token range, and no scrollbar shown
+            range=(0, max(scrollable, 1e-6)),
             value=0,
             scrollSize=0.25 * self.row_height,
             pageSize=frame_h,
@@ -284,6 +286,8 @@ class ScrollableList:
             decButton_pressEffect=True,
             decButton_frameColor=(0, 0, 0, 0),
         )
+        if scrollable == 0.0:
+            self.v_scrollbar.hide()
         return self.content
 
     def row_y(self, index: int) -> float:

@@ -18,6 +18,7 @@ from typing import TYPE_CHECKING
 
 from panda3d.core import ClockObject, loadPrcFileData
 
+from space_flight.campaign.session import LaunchContext, standalone_launch
 from space_flight.global_architecture.simulator import (
     SpaceFlightSimulator,
     StateManager,
@@ -64,21 +65,26 @@ class HeadlessHarness:
 
     @contextmanager
     def run_level(
-        self, selected_level: str, max_steps: int = 100_000
+        self,
+        level_key: str,
+        max_steps: int = 100_000,
+        launch: LaunchContext | None = None,
     ) -> Iterator[FlightState]:
         """
-        Load *selected_level* headlessly and step it until it reaches an
+        Load *level_key* headlessly and step it until it reaches an
         outcome, yielding the live :class:`FlightState` for inspection, then
         clean it up.
 
-        :param selected_level: level name, as read from
-            app.configuration["selected_level"] (e.g. "Dev")
+        :param level_key: The level, in space_flight.game.levels.LEVELS
+            (e.g. "Dev")
         :param max_steps: safety cap on simulation steps, in case the level
             never reaches an outcome (e.g. a deadlocked bot strategy)
+        :param launch: how to launch it (ship, campaign session); None for a
+            standalone launch of *level_key*
         :return: a context manager yielding the :class:`FlightState`, stopped
             at the moment outcome was set (or max_steps was hit)
         """
-        self.app.configuration["selected_level"] = selected_level
+        self.app.launch_context = launch or standalone_launch(level_key)
         self.app.state_manager.push(StateManager.GAME_STATE, headless=True)
         flight_state = self.app.state_manager.get_current()
 

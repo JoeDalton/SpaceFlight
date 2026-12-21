@@ -14,10 +14,12 @@ import numpy as np
 import pytest
 from panda3d.core import NodePath
 
+from space_flight.campaign.session import LaunchContext
 from space_flight.game.flight_state import FlightState
 from space_flight.game.kills import DamageSource, KillLog, credit_hit
 from space_flight.game.render_origin import RenderOrigin
 from space_flight.game.scenario import Mission
+from space_flight.ui.comms_choice import CommsPrompt
 
 
 def _make_flight_state(headless: bool) -> FlightState:
@@ -28,6 +30,8 @@ def _make_flight_state(headless: bool) -> FlightState:
     fs.game_time = SimpleNamespace(get_current_time=lambda: 0.0)
     fs.player = SimpleNamespace(pawn=SimpleNamespace(id="player-id", team=1))
     fs.kill_log = KillLog(fs)
+    fs.comms_prompt = CommsPrompt()
+    fs.launch = LaunchContext(level_key="Dev")
     fs.mission = Mission(fs)
     return fs
 
@@ -46,6 +50,7 @@ def test_end_level_pushes_level_end_state_when_not_headless():
         outcome="defeat",
         text="You lost.",
         stats=fs.level_stats,
+        launch=fs.launch,
     )
 
 
@@ -244,3 +249,49 @@ def test_the_reveal_ends_the_loading_jump_engine_roar():
 
     fs.player.pawn.roar_engine_sound.assert_called_once_with(False)
     assert not fs.is_paused
+
+
+# --------------------------------------------------------------------------
+# Campaign launch: which level, which session, and settling the outcome
+# --------------------------------------------------------------------------
+
+
+def test_level_entry_reads_the_launch_context():
+    from space_flight.game.levels import LEVELS
+
+    fs = object.__new__(FlightState)
+    launch = LaunchContext(level_key="Dev")
+    fs.app = SimpleNamespace(launch_context=launch)
+    assert fs._level_entry() is LEVELS["Dev"]
+    assert fs.launch is launch
+
+
+def test_the_mission_gets_the_launch_session():
+    fs = object.__new__(FlightState)
+    fs.launch = LaunchContext(level_key="Dev")
+    fs.scene = SimpleNamespace(build_decomposed=lambda: iter([]))
+    fs._preload_wave_models = lambda entry: iter([])
+    entry = SimpleNamespace(mission=lambda m: iter([]))
+    list(fs._make_build_generator(entry))
+    assert fs.mission.campaign is fs.launch.session
+
+
+@pytest.mark.parametrize("headless", [True, False])
+def test_end_level_settles_the_launch(monkeypatch, headless):
+    import space_flight.game.flight_state as flight_state_module
+
+    settled = []
+    monkeypatch.setattr(
+        flight_state_module, "settle_launch", lambda *args: settled.append(args)
+    )
+    fs = _make_flight_state(headless=headless)
+    fs.end_level(outcome="victory")
+    fs.end_level(outcome="death")
+    assert settled == [(fs.launch, "victory")]
+
+
+def test_end_level_closes_an_open_comms_prompt():
+    fs = _make_flight_state(headless=True)
+    fs.comms_prompt.open("Spare them?", ["Yes", "No"])
+    fs.end_level(outcome="death")
+    assert not fs.comms_prompt.is_open

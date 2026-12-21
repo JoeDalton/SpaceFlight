@@ -18,6 +18,8 @@ from space_flight.global_architecture.graphics_manager import GraphicsManager
 from space_flight.global_architecture.graphics_settings import GraphicsSettings
 from space_flight.global_architecture.idle_inhibitor import IdleInhibitor
 from space_flight.global_architecture.user_data import ensure_user_data
+from space_flight.menus.campaign_menu_state import CampaignMenuState
+from space_flight.menus.campaign_slots_menu_state import CampaignSlotsMenuState
 from space_flight.menus.gameplay_settings_menu_state import GameplaySettingsMenuState
 from space_flight.menus.graphics_settings_menu_state import GraphicsSettingsMenuState
 from space_flight.menus.input_settings_menu_state import InputSettingsMenuState
@@ -34,6 +36,8 @@ from space_flight.ui.input_reader import load_bindings, reader_factory
 
 if TYPE_CHECKING:
     from direct.task import Task
+
+    from space_flight.campaign.session import LaunchContext
 
 LOGGER = logging.getLogger()
 
@@ -65,6 +69,8 @@ class StateManager:
     SPLASH_STATE = SplashState
     MAIN_MENU_STATE = MainMenuState
     LEVEL_SELECTION_MENU_STATE = LevelSelectionMenuState
+    CAMPAIGN_SLOTS_MENU_STATE = CampaignSlotsMenuState
+    CAMPAIGN_MENU_STATE = CampaignMenuState
     PAUSE_MENU_STATE = PauseMenuState
     SETTINGS_STATE = SettingsMenuState
     GAMEPLAY_SETTINGS_STATE = GameplaySettingsMenuState
@@ -110,14 +116,15 @@ class StateManager:
         if self.stack:
             self.stack[-1].resume()
 
-    def replace(self, state_class: type[BaseState]):
+    def replace(self, state_class: type[BaseState], **kwargs: Any):
         """
         Replaces the current top state: :meth:`pop` then :meth:`push`.
 
         :param state_class: The state class to instantiate in its place.
+        :param kwargs: Forwarded to the *state_class* constructor.
         """
         self.pop()
-        self.push(state_class)
+        self.push(state_class, **kwargs)
 
     def get_current(self) -> BaseState | None:
         """
@@ -183,7 +190,10 @@ class SpaceFlightSimulator(ShowBase):
         self.menu_models = MenuModels(app=self)
         self.sfx = SFX(app=self)
 
-        self.configuration = {}
+        #: The level to fly next and how (see space_flight.campaign.session):
+        #: set by the menus, the headless harness and the scripts before they
+        #: push GAME_STATE
+        self.launch_context: LaunchContext | None = None
 
         if not headless and interactive:
             # Stick/gamepad input does not reset the desktop idle timer, so

@@ -31,6 +31,7 @@ from space_flight.actors.energy import ENGINES, LASERS, SHIELDS
 from space_flight.ai.missile.incoming_missile import nearest_incoming
 from space_flight.game.scenario.objectives import ACTIVE, COMPLETE, FAILED
 from space_flight.global_architecture.gameplay_settings import gameplay_config
+from space_flight.ui.comms_choice import CommsPromptView
 from space_flight.ui.utils import (
     TEXT_CENTER_OFFSET,
     ArcGauge,
@@ -408,6 +409,11 @@ class HUD:
         self.chatter_textNodePath.setScale(0.075)
         self.chatter_textNodePath.setPos(0.0, 0, CHATTER_Z)
 
+        # Comms choices asked by the mission (see Mission.choose)
+        self.comms_prompt_view = CommsPromptView(
+            app=self.game.app, parent=aspect2d, prompt=self.game.comms_prompt
+        )
+
         # Ordnance: secondary weapons and flares left
         self.ordnance_hud = OrdnanceHUD(
             game=self.game, parent_node=self.game.app.a2dBottomRight
@@ -566,6 +572,8 @@ class HUD:
         self.hints = None
         self.chatter_textNodePath.removeNode()
         self.chatter = None
+        self.comms_prompt_view.clean()
+        self.comms_prompt_view = None
         self.ordnance_hud.clean()
         self.ordnance_hud = None
         self.energy_hud.clean()

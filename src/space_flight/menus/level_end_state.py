@@ -15,10 +15,13 @@ from space_flight.menus.menu_utils import (
     make_button_column,
     quit_game,
     return_to_main_menu,
+    save_game_record,
 )
 
 if TYPE_CHECKING:
     from direct.showbase.ShowBase import ShowBase
+
+    from space_flight.campaign.session import LaunchContext
 
 # TODO: Overlay transparent-grey image between game and menu buttons
 
@@ -80,6 +83,7 @@ class LevelEndState(BaseState):
     :param outcome: One of victory, defeat or death
     :param text: Explanatory text shown beneath the title
     :param stats: The level's stats (see FlightState.compute_level_stats)
+    :param launch: How the level was launched (see FlightState.launch)
     """
 
     def __init__(
@@ -88,11 +92,13 @@ class LevelEndState(BaseState):
         outcome: str = "victory",
         text: str = "",
         stats: dict | None = None,
+        launch: LaunchContext | None = None,
     ):
         super().__init__(app)
         self.outcome = outcome
         self.text = text
         self.stats = stats
+        self.launch = launch
 
     def enter(self):
         """
@@ -101,6 +107,8 @@ class LevelEndState(BaseState):
         outcome = _OUTCOMES.get(self.outcome, {})
         title = outcome.get("title", self.outcome.capitalize())
         title_color = outcome.get("color", _DEFAULT_COLOR)
+        if self.campaign_failed():
+            title, title_color = "Campaign failed", _OUTCOMES["death"]["color"]
 
         self.frame = DirectFrame(
             frameSize=(self.app.a2dLeft + 0.5, self.app.a2dRight - 0.5, -0.8, 0.8),
@@ -136,18 +144,48 @@ class LevelEndState(BaseState):
             text_shadow=(0, 0, 0, 0.75),
             text_shadowOffset=(0.05, 0.05),
         )
-        self.return_button, self.quit_button = make_button_column(
-            self.app,
-            [
-                ("Return to main menu", self.return_to_main),
-                ("Quit Game", self.quit_game),
-            ],
-            top_z=-0.3,
-            step=0.25,
-        )
+        actions = [("Retry", self.retry)]
+        if self.launch is not None and self.launch.mode != "standalone":
+            actions.append(("Back to campaign", self.back_to_campaign))
+        actions += [
+            ("Return to main menu", self.return_to_main),
+            ("Quit Game", self.quit_game),
+        ]
+        self.buttons = make_button_column(self.app, actions, top_z=-0.15, step=0.2)
         # Also blocks the flight inputs below
         self.menu_navigator = MenuNavigator(
-            self.app, [[self.return_button], [self.quit_button]]
+            self.app, [[button] for button in self.buttons]
+        )
+
+    def campaign_failed(self) -> bool:
+        """Whether this ending lost a Hard campaign."""
+        return (
+            self.launch is not None
+            and self.launch.mode == "campaign"
+            and self.outcome != "victory"
+            and self.launch.slot.current.status == "failed"
+        )
+
+    def retry(self):
+        """
+        Fly the same level again, with the same ship, from the same state
+        (after a lost Hard campaign, as a replay).
+        """
+        launch = self.launch or self.app.launch_context
+        self.app.launch_context = launch.retry()
+        save_game_record(self.app)
+        self.app.state_manager.clear()
+        self.app.state_manager.replace(self.app.state_manager.GAME_STATE)
+
+    def back_to_campaign(self):
+        """
+        Leave the level for its campaign's menu.
+        """
+        save_game_record(self.app)
+        self.app.state_manager.clear()
+        self.app.state_manager.replace(
+            self.app.state_manager.CAMPAIGN_MENU_STATE,
+            slot_id=self.launch.slot.slot_id,
         )
 
     def return_to_main(self):
@@ -170,6 +208,6 @@ class LevelEndState(BaseState):
         self.text_label.destroy()
         self.subtitle_label.destroy()
         self.stats_label.destroy()
-        self.return_button.destroy()
-        self.quit_button.destroy()
+        for button in self.buttons:
+            button.destroy()
         self.frame.destroy()

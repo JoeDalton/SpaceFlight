@@ -124,6 +124,9 @@ def yaw_towards(start: Sequence[float], end: Sequence[float]) -> tuple:
     return (float(np.cos(half_yaw)), 0.0, 0.0, float(np.sin(half_yaw)))
 
 
+# Blue flight's call signs, in spawn order (the player flies as Blue Three)
+BLUE_NAMES = ["Blue Leader", "Blue Two"]
+
 BLUE_FLIGHT = WaveSpec(
     name="blue",
     ship_model="x-wing",
@@ -211,6 +214,8 @@ def mission2_mission(m: Mission) -> Iterator[None]:
 
     # Handles first, so the rules below can refer to waves not spawned yet.
     blue = m.wave(BLUE_FLIGHT)
+    # Blue flight's pilots, as the campaign knows them (see Mission.bind_npcs)
+    m.bind_npcs(blue, BLUE_NAMES)
     convoy = [m.wave(spec) for spec in CONVOY]
     smuggler = m.wave(SMUGGLER)
     ties = m.wave(TIE_FLIGHT)
@@ -528,6 +533,7 @@ def mission2_mission(m: Mission) -> Iterator[None]:
     if m.ending is not None:
         return
     if len(blue.pawns()) == BLUE_FLIGHT.size:
+        m.campaign.add_loyalty("rebels", 1, "Brought all of Blue flight home")
         end(
             "victory",
             "Gun-runner stopped with no losses. Outstanding flying, Blue Three.\n"

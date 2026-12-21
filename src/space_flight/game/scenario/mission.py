@@ -22,9 +22,10 @@ callables too, typically lambdas calling the mission's action methods.
 from __future__ import annotations
 
 import logging
-from typing import TYPE_CHECKING, Any, Callable, Iterator, Optional, Sequence
+from typing import TYPE_CHECKING, Any, Callable, Generator, Iterator, Optional, Sequence
 
 from space_flight.ai.formation import Formation
+from space_flight.campaign.session import CampaignSession
 from space_flight.game.scenario.conditions import (
     Condition,
     _After,
@@ -35,6 +36,7 @@ from space_flight.game.scenario.conditions import (
 )
 from space_flight.game.scenario.objectives import Objective, reaches
 from space_flight.game.scenario.wave import WaveHandle, WaveSpec, _jump_out
+from space_flight.ui.comms_choice import MAX_CHOICES
 from space_flight.ui.player_waypoints import PlayerWaypoints
 
 if TYPE_CHECKING:
@@ -95,10 +97,18 @@ class Mission:
     :meth:`update` every unpaused frame.
 
     :param game: The game/flight state
+    :param campaign: The launch's campaign session (see LaunchContext.session);
+        None for a neutral standalone one
     """
 
-    def __init__(self, game: FlightState):
+    def __init__(self, game: FlightState, campaign: CampaignSession | None = None):
         self.game = game
+        #: What the mission reads and writes of the campaign (a working copy,
+        #: saved only if the mission is won in campaign mode); a neutral
+        #: standalone session outside a campaign
+        self.campaign = (
+            campaign if campaign is not None else CampaignSession.standalone()
+        )
         self.triggers: list[Trigger] = []
         self.jobs: list[Iterator] = []
         #: The objectives shown on the HUD, in the order they were given
@@ -333,6 +343,115 @@ class Mission:
         :return: The rule (call its cancel() to retire it)
         """
         return self.on(condition, lambda: self.say(text, speaker=speaker))
+
+    def choose(
+        self,
+        prompt: str,
+        options: Sequence[tuple[str, str]],
+        key: str,
+        speaker: Optional[str] = None,
+        timeout_s: Optional[float] = None,
+        default: Optional[str] = None,
+    ) -> Generator[None, None, Optional[str]]:
+        """
+        Ask the player over the comms (run it with ``yield from``): the
+        prompt as chatter, its answers on the HUD, picked with the
+        comms_choice_N keys. The answer is logged in the campaign session.
+
+        ``choice = yield from m.choose("Spare them?", [("spare", "Let them
+        go"), ("kill", "Open fire")], key="convoy", timeout_s=10,
+        default="spare")``
+
+        :param prompt: The question, said as chatter
+        :param options: (value, label) pairs, 2 to 4 of them
+        :param key: Names the choice in the log ("choice:<key>")
+        :param speaker: Who asks
+        :param timeout_s: Seconds before default is taken (silence is an
+            answer); None to wait for an answer
+        :param default: The value taken on timeout (required with timeout_s)
+        :return: The value picked; None if the level ends first (nothing is
+            logged then)
+        :raises ValueError: too few or too many options, or a timeout without
+            a default among the values
+        """
+        if not 2 <= len(options) <= MAX_CHOICES:
+            raise ValueError(
+                f"choose takes 2 to {MAX_CHOICES} options, not {len(options)}"
+            )
+        values = [value for value, _ in options]
+        if timeout_s is not None and default not in values:
+            raise ValueError(f"a timeout needs a default among {values}")
+
+        comms = self.game.comms_prompt
+        self.say(prompt, speaker=speaker)
+        comms.open(prompt, [label for _, label in options], speaker=speaker)
+        deadline = None if timeout_s is None else self.now() + timeout_s
+        try:
+            while comms.picked is None:
+                if self.ending is not None or self.game.outcome is not None:
+                    return None
+                if deadline is not None and self.now() >= deadline:
+                    label = options[values.index(default)][1]
+                    self.campaign.record_choice(
+                        f"choice:{key}", default, f"{label} (no answer)"
+                    )
+                    return default
+                yield
+            value, label = options[comms.picked]
+            self.campaign.record_choice(f"choice:{key}", value, label)
+            return value
+        finally:
+            comms.close()
+
+    def bind_npcs(
+        self,
+        wave: WaveHandle,
+        names: Sequence[Optional[str]],
+        label: Optional[str] = "{name} was killed",
+    ) -> Trigger:
+        """
+        Give a wave's ships the names of campaign characters, in spawn order,
+        so that the one shot down is marked dead in the campaign (see
+        CampaignSession.kill_npc). A ship that jumps out is not killed. Call
+        it before or after the wave spawns.
+
+        A character already dead is not flown again: pass None in its slot
+        (an unnamed pilot), e.g. ``m.campaign.alive_or_none(NAMES)``.
+
+        :param wave: The wave whose ships the characters fly
+        :param names: One name per ship, in spawn order (None: unnamed)
+        :param label: The choice log's line, formatted with the name; None
+            to log nothing
+        :return: The rule (call its cancel() to retire it)
+        :raises ValueError: more names than the wave has ships
+        """
+        if len(names) > wave.spec.size:
+            raise ValueError(
+                f"{len(names)} names for the {wave.spec.size} ships of {wave.name}"
+            )
+        marked: set[int] = set()
+
+        def newly_dead() -> list[int]:
+            alive = self.game.interactions.actors_id_dict
+            departed = self.game.departed_ids
+            return [
+                slot
+                for slot, pawn_id in enumerate(wave.ids[: len(names)])
+                if names[slot] is not None
+                and slot not in marked
+                and pawn_id not in alive
+                and pawn_id not in departed
+            ]
+
+        def mark_dead():
+            for slot in newly_dead():
+                marked.add(slot)
+                name = names[slot]
+                self.campaign.kill_npc(
+                    name, None if label is None else label.format(name=name)
+                )
+
+        return self.on(lambda: bool(newly_dead()), mark_dead, once=False)
 
     # ------------------------------------------------------------------
     # Actions

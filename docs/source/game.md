@@ -375,7 +375,7 @@ see [scenario_scripting.md](scenario_scripting.md).
 | Dev | [`dev_level.py`](../../src/space_flight/game/levels/dev_level.py) | `lava_planet` | Sandbox for the latest feature under development |
 
 `game/levels/__init__.py`'s `LEVELS` registry maps
-`app.configuration["selected_level"]` to a `LevelEntry(upfront, mission,
+a level name (`app.launch_context.level_key`) to a `LevelEntry(upfront, mission,
 description)`; the level selection menu reads it too. `FlightState` calls
 the level's upfront function in `enter()`; `_make_build_generator`
 builds the rest of the scene (`scene.build_decomposed()`) during the

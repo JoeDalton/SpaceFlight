@@ -492,6 +492,87 @@ cuts the previous one short (as does a new hint or banner). Messages
 waiting their turn are shown in order. HUD text, hints and speech are
 skipped headless.
 
+## Campaign
+
+A level can be flown on its own, or as a mission of a campaign
+(`space_flight.campaign`). Either way the mission gets `m.campaign`, a
+`CampaignSession`: a working copy of the playthrough's state. Nothing the
+mission writes there is saved unless the mission is **won in campaign
+mode**. Replays, standalone flights, lost and abandoned missions change
+nothing. Standalone, the session is a neutral one: no flags, no loyalty,
+every character alive.
+
+```python
+m.campaign.mode                      # "standalone", "campaign" or "replay"
+m.campaign.flag("side")              # a story flag, None if never set
+m.campaign.loyalty("rebels")         # a loyalty score, 0 if never changed
+m.campaign.alive("Red Leader")       # a named character's fate (alive by default)
+
+m.campaign.set_flag("spared", True, "Spared the convoy")
+m.campaign.add_loyalty("rebels", 1, "Brought all of Blue flight home")
+m.campaign.kill_npc("Red Two")
+```
+
+A write given a label is logged: the campaign menu recaps the choices with it.
+
+### Named characters
+
+`m.bind_npcs(wave, names)` gives a wave's ships the names of campaign
+characters, in spawn order. The one shot down is marked dead (a ship that
+jumps out is not). Fly a character already dead as an unnamed pilot by
+passing `None` in its slot, which `m.campaign.alive_or_none` does for every
+dead one; `m.campaign.first_alive` picks who speaks among them:
+
+```python
+m.bind_npcs(escort, m.campaign.alive_or_none(RED_NAMES))
+leader = m.campaign.first_alive(RED_NAMES, "Convoy Lead")  # fallback if all dead
+```
+
+### Comms choices
+
+`m.choose` asks the player over the comms. The prompt is said as chatter and
+the answers show on the HUD; the comms_choice_N keys pick one (F1–F4, or the
+gamepad's d-pad, which only answers while a question is asked). The answer
+is logged as `choice:<key>`.
+
+```python
+side = yield from m.choose(
+    "Send me your fleet's coordinates.",
+    [("hero", "Cut the transmission"), ("villain", "Send the coordinates")],
+    key="fork",
+    speaker="Commander Varr",
+    timeout_s=20,
+    default="hero",  # silence is an answer too
+)
+if side is not None:  # None: the level ended before an answer
+    m.campaign.set_flag("side", side)
+```
+
+### State-dependent waves
+
+Waves that appear or not with the campaign state are still module-level
+`WaveSpec` constants, spawned or not: the level preloads the models of every
+module-level `WaveSpec` during the hyperspace animation, so a wave built at
+run time would stall the game when it spawns.
+
+```python
+HUNTERS = WaveSpec(name="hunters", ship_model="tie-interceptor", size=3, ...)
+
+hunters = m.wave(HUNTERS)
+if m.campaign.loyalty("rebels") < 0:
+    hunters.spawn(target=m.game.player)
+```
+
+### Testing a mission in a given state
+
+`build_slot` in `space_flight.campaign.demo` builds a save in any state:
+a preset, overrides, then every mission before `at` won in story order.
+Tests save one with the `make_slot` fixture:
+
+```python
+slot = make_slot("before_fork_bitter", flags={"spared": True}, difficulty="easy")
+```
+
 ## Patterns and pitfalls
 
 ### Sequential vs. reactive

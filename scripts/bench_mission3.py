@@ -138,6 +138,7 @@ def main():
     loadPrcFileData("", "\n".join(prc))
 
     import space_flight.game.flight_state as flight_state
+    from space_flight.campaign.session import standalone_launch
     from space_flight.global_architecture.simulator import (
         SpaceFlightSimulator,
         StateManager,
@@ -156,7 +157,7 @@ def main():
         overrides[section] = {**overrides.get(section, {}), **knobs}
     config["world"] = {**world, "overrides": overrides}
 
-    app.configuration["selected_level"] = args.level
+    app.launch_context = standalone_launch(args.level)
     app.state_manager.push(StateManager.GAME_STATE)
     # The flight state, under the hyperspace overlay it pushes while it loads
     flight = next(

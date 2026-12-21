@@ -16,6 +16,7 @@ from space_flight.actors.major_ship.hangar import LaunchOrder
 from space_flight.ai import TARGET_DISTANCE_TOLERANCE_M
 from space_flight.ai.formation import Formation
 from space_flight.game.kills import KillLog
+from space_flight.ui.comms_choice import CommsPrompt
 from space_flight.ui.hud import CHATTER_DISPLAY_S, EVENT_DISPLAY_S, HINT_DISPLAY_S
 
 
@@ -275,6 +276,10 @@ class FakeGame:
         self.hud = MockHud()
         self.headless = False
         self.end_level_calls = []
+        #: Set by FlightState.end_level (e.g. "death"), before the mission ends
+        self.outcome = None
+        #: The real prompt state: a test answers with game.comms_prompt.pick
+        self.comms_prompt = CommsPrompt()
         self.kill_log = KillLog(self)
         self.player = MockBot("player", [0, 0, 0], team=1)
         self.interactions.add(self.player.pawn)

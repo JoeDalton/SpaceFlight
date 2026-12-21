@@ -70,3 +70,47 @@ def test_headless_harness_supports_back_to_back_runs(spaceflight_app):
     with harness.run_level("Dev", max_steps=1) as flight_state:
         assert flight_state.outcome is None
         assert len(spaceflight_app.asset_manager.assets) == n_assets_after_first_run
+
+
+@pytest.mark.skip("Headless tests fail on github's CI due to not found assets")
+def test_headless_run_uses_the_given_launch(spaceflight_app):
+    """
+    A launch context picks the ship and gives its session to the mission; a
+    later run without one is a standalone launch again.
+    """
+    from space_flight.campaign.session import LaunchContext
+
+    harness = HeadlessHarness(app=spaceflight_app)
+    launch = LaunchContext(level_key="Dev", ship_type="y-wing")
+    with harness.run_level("Dev", max_steps=1, launch=launch) as flight_state:
+        assert flight_state.launch is launch
+        assert flight_state.mission.campaign is launch.session
+    with harness.run_level("Dev", max_steps=1) as flight_state:
+        assert flight_state.launch.mode == "standalone"
+        assert flight_state.launch.ship_type is None
+
+
+@pytest.mark.skip("Headless tests fail on github's CI due to not found assets")
+@pytest.mark.parametrize(
+    "preset, mission_id",
+    [
+        ("fresh", "m1"),
+        ("fresh", "m2"),
+        ("before_fork_bitter", "m3"),
+        ("after_fork_hero", "m4_hero"),
+        ("after_fork_villain", "m4_villain"),
+    ],
+)
+def test_headless_demo_missions_load(spaceflight_app, saves, preset, mission_id):
+    """Each demo mission loads and runs in campaign mode from a generated save."""
+    from space_flight.campaign.demo import DEMO, build_slot
+    from space_flight.campaign.session import allowed_ships, mission_launch
+
+    slot = build_slot(preset, at=mission_id)
+    mission = DEMO.mission(mission_id)
+    ship = allowed_ships("campaign", slot, mission)[0]
+    launch = mission_launch(slot, DEMO, mission_id, ship, "campaign")
+    harness = HeadlessHarness(app=spaceflight_app)
+    with harness.run_level(mission.level_key, max_steps=600, launch=launch) as state:
+        assert state.mission.campaign.mode == "campaign"
+        assert state.mission.campaign.mission_id == mission_id

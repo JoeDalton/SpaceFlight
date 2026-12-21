@@ -11,6 +11,7 @@ from space_flight.actors.destructibles import Destructibles
 from space_flight.actors.ship_model import exterior_model_path
 from space_flight.ai.interactions import Interactions
 from space_flight.ai.think_scheduler import ThinkScheduler
+from space_flight.campaign.session import settle_launch
 from space_flight.fx.fire_smoke_fx import FireSmokePool
 from space_flight.fx.spark_fx import SparkPool
 from space_flight.game.collisions import CollisionSystem
@@ -27,6 +28,7 @@ from space_flight.game.time_keeping import (
     IntervalManager,
 )
 from space_flight.global_architecture.base_state import BaseState
+from space_flight.ui.comms_choice import CommsPrompt
 from space_flight.ui.hud import HUD, AimHUD
 from space_flight.ui.input_context import (
     FlightInputContext,
@@ -62,6 +64,9 @@ class FlightState(BaseState):
         # ("victory", "defeat" or "death"); read by headless callers to know
         # when to stop stepping the simulation.
         self.outcome: str | None = None
+        #: The mission's comms questions (see Mission.choose), answered with
+        #: the comms_choice_N keys; drawn by the HUD
+        self.comms_prompt = CommsPrompt()
         # The level's tally (kills, objectives), set with the outcome (see
         # compute_level_stats)
         self.level_stats: dict | None = None
@@ -153,10 +158,14 @@ class FlightState(BaseState):
 
         :return: The :class:`~space_flight.game.levels.LevelEntry`
         """
-        selected_level = self.app.configuration["selected_level"]
-        entry = LEVELS.get(selected_level)
+        #: How this level was launched: its ship and its campaign session
+        #: (see space_flight.campaign.session)
+        self.launch = self.app.launch_context
+        entry = LEVELS.get(self.launch.level_key)
         if entry is None:
-            raise NotImplementedError(f"Level `{selected_level}` does not exist.")
+            raise NotImplementedError(
+                f"Level `{self.launch.level_key}` does not exist."
+            )
         return entry
 
     def _make_build_generator(self, entry: LevelEntry) -> Iterator[str]:
@@ -169,7 +178,7 @@ class FlightState(BaseState):
         """
         yield from self.scene.build_decomposed()
         yield from self._preload_wave_models(entry)
-        self.mission = Mission(self)
+        self.mission = Mission(self, campaign=self.launch.session)
         self.mission.run(entry.mission)
         yield "mission"
 
@@ -413,6 +422,10 @@ class FlightState(BaseState):
         if self.outcome is not None:
             return
         self.outcome = outcome
+        # The one place a mission's outcome reaches the campaign save
+        settle_launch(self.launch, outcome)
+        # A question still asked is moot now
+        self.comms_prompt.close()
         self.level_stats = self.compute_level_stats()
         if not self.headless:
             self.app.state_manager.push(
@@ -420,6 +433,7 @@ class FlightState(BaseState):
                 outcome=outcome,
                 text=text,
                 stats=self.level_stats,
+                launch=self.launch,
             )
 
     def compute_level_stats(self) -> dict:

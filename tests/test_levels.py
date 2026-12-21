@@ -5,15 +5,21 @@ a waypoint, the player flying somewhere) is simulated by the test reaching
 into the fake world directly.
 """
 
+from types import SimpleNamespace
+
 import numpy as np
 import pytest
 from mission_fakes import FakeGame, advance, depart_all, kill_all, live, patch_engine
 
+import space_flight.game.levels.common as common
+from space_flight.campaign.session import CampaignSession, LaunchContext
+from space_flight.campaign.state import CampaignState
 from space_flight.game.kills import DamageSource
 from space_flight.game.levels import LEVELS
 from space_flight.game.levels import mission1_level as mission1
 from space_flight.game.levels import mission2_level as mission2
 from space_flight.game.levels import mission3_level as mission3
+from space_flight.game.levels import mission4_level as mission4
 from space_flight.game.levels.dev_level import dev_mission
 from space_flight.game.levels.mission3_level import mission3_mission
 from space_flight.game.scenario import Mission
@@ -801,3 +807,170 @@ def test_free_flight_tour_goes_planet_moon_volcanic_ice_then_ring():
     assert [b[0] for b in ff.TOUR_BODIES] == ["planet", "moon", "volcanic", "ice"]
     assert len(ff.TOUR) == 5
     assert ff.TOUR[4] == SceneSolarSystem.field_position(*ff.TOUR_RING)
+
+
+@pytest.mark.parametrize("launch_ship, flown", [(None, "x-wing"), ("a-wing", "a-wing")])
+def test_build_upfront_flies_the_launch_ship(monkeypatch, launch_ship, flown):
+    built = {}
+    monkeypatch.setattr(
+        common, "Player", lambda **kwargs: built.setdefault("ship", kwargs["ship_type"])
+    )
+    monkeypatch.setattr(
+        common,
+        "scene_factory",
+        lambda **kwargs: SimpleNamespace(build_upfront=lambda: None),
+    )
+    game = SimpleNamespace(launch=LaunchContext("Dev", ship_type=launch_ship))
+    common.build_upfront(
+        game, scene_name="debug", player_ship_type="x-wing", player_position=(0, 0, 0)
+    )
+    assert built["ship"] == flown
+
+
+# ---------------------------------------------------------------------------
+# Campaign hooks: missions 2 to 4 in the demo campaign
+# ---------------------------------------------------------------------------
+
+
+def start_campaign(game, body, mission_id, **state):
+    """Start body as a demo-campaign mission, from a state with these fields."""
+    session = CampaignSession(
+        CampaignState(campaign_id="demo", difficulty="normal", **state),
+        mission_id,
+        "campaign",
+    )
+    mission = Mission(game, campaign=session)
+    game.mission = mission
+    mission.run(body)
+    return mission
+
+
+@pytest.mark.parametrize("lost", [0, 1])
+def test_mission2_loyalty_needs_every_wingman_home(game, spawned, lost):
+    m = start_campaign(game, mission2.mission2_mission, "m2")
+    dorn = reach_the_reveal(game, m, spawned)
+    kill_all(game, live(game, spawned, "blue")[:lost])
+    kill_all(game, [dorn, *live(game, spawned, "tie")])
+    advance(game, m, mission2.VICTORY_DELAY_S + 1 + LEVEL_END_DELAY_S)
+    assert game.end_level_calls[0][0] == "victory"
+    assert m.campaign.loyalty("rebels") == 1 - lost
+    assert m.campaign.alive("Blue Leader") is not lost
+    labels = [c.label for c in m.campaign.choices]
+    assert ("Brought all of Blue flight home" in labels) is not lost
+
+
+MISSION3_WAVES = ["second_wave", "third_wave", "fourth_wave", "hunters"]
+
+
+def clear_mission3(game, m, spawned, waves=MISSION3_WAVES):
+    """Play mission 3 until these enemy waves are down, the convoy alive."""
+    advance(game, m, 19)
+    kill_all(game, live(game, spawned, "first_wave"))
+    advance(game, m, 20)
+    for name in waves:
+        kill_all(game, live(game, spawned, name))
+    advance(game, m, mission3.ALL_CLEAR_VICTORY_DELAY_S + 1)
+
+
+def test_mission3_standalone_asks_no_fork(game, spawned):
+    m = start(game, mission3_mission)
+    clear_mission3(game, m, spawned)
+    advance(game, m, LEVEL_END_DELAY_S)
+    assert not game.comms_prompt.is_open
+    assert game.end_level_calls[-1][0] == "victory"
+
+
+@pytest.mark.parametrize("pick, side", [(0, "hero"), (1, "villain"), (None, "hero")])
+def test_mission3_fork_choice_sets_side(game, spawned, pick, side):
+    """The picked answer sets the side; no answer in time stays hero."""
+    m = start_campaign(game, mission3_mission, "m3")
+    clear_mission3(game, m, spawned)
+    assert game.comms_prompt.is_open
+    assert game.end_level_calls == []
+    if pick is None:
+        advance(game, m, mission3.FORK_TIMEOUT_S)
+    else:
+        game.comms_prompt.pick(pick)
+    advance(game, m, 1 + LEVEL_END_DELAY_S)
+    assert m.campaign.flag("side") == side
+    assert game.end_level_calls[-1][0] == "victory"
+    assert any(c.key == "choice:fork" and c.value == side for c in m.campaign.choices)
+
+
+def test_mission3_fork_reply_depends_on_loyalty_and_survivors(game, spawned):
+    m = start_campaign(game, mission3_mission, "m3", loyalty={"rebels": 3})
+    clear_mission3(game, m, spawned)
+    assert any(t.startswith("Red Leader: ") for t in spoken(game)[-3:])
+
+    bitter = FakeGame()
+    m = start_campaign(bitter, mission3_mission, "m3", loyalty={"rebels": -2})
+    advance(bitter, m, 4)
+    kill_all(bitter, live(bitter, spawned, "escort")[:1])  # Red Leader
+    clear_mission3(bitter, m, spawned)
+    assert not any(t.startswith("Red Leader: ") for t in spoken(bitter)[-3:])
+    assert any(t.startswith("Red Two: ") for t in spoken(bitter)[-3:])
+
+
+@pytest.mark.parametrize("loyalty, hunters", [(-1, mission3.HUNTERS.size), (0, 0)])
+def test_mission3_extra_wave_only_when_disloyal(game, spawned, loyalty, hunters):
+    m = start_campaign(game, mission3_mission, "m3", loyalty={"rebels": loyalty})
+    advance(game, m, 19)
+    assert len(live(game, spawned, "hunters")) == hunters
+
+
+def test_mission3_hunters_must_fall_before_the_all_clear(game, spawned):
+    m = start_campaign(game, mission3_mission, "m3", loyalty={"rebels": -1})
+    clear_mission3(game, m, spawned, MISSION3_WAVES[:-1])
+    assert not game.comms_prompt.is_open
+    kill_all(game, live(game, spawned, "hunters"))
+    advance(game, m, mission3.ALL_CLEAR_VICTORY_DELAY_S + 1)
+    assert game.comms_prompt.is_open
+
+
+@pytest.mark.parametrize("already_dead", [False, True])
+def test_mission3_escort_deaths_mark_npcs(game, spawned, already_dead):
+    """A named wingman's death is logged once: a dead one flies unnamed."""
+    npcs = {"Red Two": False} if already_dead else {}
+    m = start_campaign(game, mission3_mission, "m3", npcs=npcs)
+    advance(game, m, 4)
+    kill_all(game, live(game, spawned, "escort")[1:2])
+    advance(game, m, 0.1)
+    assert m.campaign.alive("Red Two") is False
+    logged = any(c.key == "npc:Red Two" for c in m.campaign.choices)
+    assert logged is not already_dead
+
+
+@pytest.mark.parametrize(
+    "body, enemies, size",
+    [
+        ("mission4_hero_mission", "tie_hunters", 4),
+        ("mission4_villain_mission", "red_squadron", 3),
+    ],
+)
+def test_mission4_won_once_the_enemies_are_down(game, spawned, body, enemies, size):
+    m = start_campaign(game, getattr(mission4, body), "m4")
+    advance(game, m, 6)
+    assert len(live(game, spawned, enemies)) == size
+    kill_all(game, live(game, spawned, enemies))
+    advance(game, m, mission4.VICTORY_DELAY_S + 1 + LEVEL_END_DELAY_S)
+    assert game.end_level_calls[-1][0] == "victory"
+
+
+def test_mission4_villain_red_leader_dies_for_good(game, spawned):
+    m = start_campaign(game, mission4.mission4_villain_mission, "m4_villain")
+    advance(game, m, 6)
+    assert any(t.startswith("Red Leader: ") for t in spoken(game))
+    kill_all(game, live(game, spawned, "red_squadron")[:1])
+    advance(game, m, 0.1)
+    assert m.campaign.alive("Red Leader") is False
+
+
+def test_mission4_hero_dead_leader_hands_over_the_lead(game, spawned):
+    m = start_campaign(
+        game,
+        mission4.mission4_hero_mission,
+        "m4_hero",
+        npcs={"Red Leader": False},
+    )
+    advance(game, m, 1)
+    assert spoken(game)[0].startswith("Red Two: ")

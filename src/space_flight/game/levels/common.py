@@ -45,7 +45,8 @@ def build_upfront(
 
     :param game: The game/flight state
     :param scene_name: The scene (see scene_factory)
-    :param player_ship_type: The player's fighter model
+    :param player_ship_type: The player's fighter model, unless the launch
+        picked another (see LaunchContext.ship_type)
     :param player_position: The player's initial world position
     :param player_orientation: The player's initial orientation (w, x, y, z)
     :param player_is_neutral: Team 0 instead of 1
@@ -56,7 +57,7 @@ def build_upfront(
     """
     game.player = Player(
         game=game,
-        ship_type=player_ship_type,
+        ship_type=game.launch.ship_type or player_ship_type,
         ini_position=np.array(player_position),
         ini_orientation=np.array(player_orientation),
         is_neutral=player_is_neutral,

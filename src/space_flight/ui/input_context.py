@@ -23,6 +23,7 @@ from direct.showbase.ShowBaseGlobal import ClockObject
 
 from space_flight import THROTTLE_BOOST_VALUE, WARP_CRUISE_THROTTLE
 from space_flight.actors.energy import BALANCED, ENGINES, LASERS, SHIELDS
+from space_flight.ui.comms_choice import MAX_CHOICES
 from space_flight.ui.input_reader import MENU_BUTTONS, InputState
 from space_flight.utils import low_pass_filter_first_order
 
@@ -432,12 +433,22 @@ class FlightInputContext(InputContext):
         if self.pressed(state, "cycle_energy"):
             energy.cycle_mode()
 
+        # Comms choices: while the mission asks, their keys answer and the
+        # gamepad's d-pad (shared with targeting and the radial menu) only
+        # answers
+        comms = self.game.comms_prompt
+        answering = comms.is_open
+        if answering:
+            for index in range(MAX_CHOICES):
+                if self.pressed(state, f"comms_choice_{index + 1}"):
+                    comms.pick(index)
+
         # Target selection
-        if self.pressed(state, "loop_target"):
+        if not answering and self.pressed(state, "loop_target"):
             self.player.loop_target(1)
-        if self.pressed(state, "loop_target_reverse"):
+        if not answering and self.pressed(state, "loop_target_reverse"):
             self.player.loop_target(-1)
-        if self.pressed(state, "point_target"):
+        if not answering and self.pressed(state, "point_target"):
             self.player.point_target()
 
         # Rear-view mirror
@@ -445,7 +456,11 @@ class FlightInputContext(InputContext):
             self.player.rear_view_mirror.toggle_mirror()
 
         # Radial menu
-        if self.radial_menu_factory is not None and self.pressed(state, "radial_menu"):
+        if (
+            self.radial_menu_factory is not None
+            and not answering
+            and self.pressed(state, "radial_menu")
+        ):
             self.radial_menu_factory()
 
         # Head-look (button-based: keyboard hat keys, joystick hat)

@@ -62,3 +62,36 @@ def output_dir(request) -> Path:
     shutil.rmtree(folder, ignore_errors=True)
     folder.mkdir(parents=True)
     return folder
+
+
+@pytest.fixture
+def saves(output_dir, monkeypatch):
+    """
+    Point the campaign saves at the test's output_dir/saves (not created yet).
+
+    :return: That folder
+    """
+    from space_flight.campaign import state
+
+    folder = output_dir / "saves"
+    monkeypatch.setattr(state, "SAVES_PATH", folder)
+    return folder
+
+
+@pytest.fixture
+def make_slot(saves):
+    """
+    Build a demo-campaign save (see space_flight.campaign.demo.build_slot)
+    and save it in the ``saves`` folder.
+
+    :return: A callable taking build_slot's arguments, returning the slot
+    """
+    from space_flight.campaign.demo import build_slot
+    from space_flight.campaign.state import save_slot
+
+    def make(*args, **kwargs):
+        slot = build_slot(*args, **kwargs)
+        save_slot(slot)
+        return slot
+
+    return make

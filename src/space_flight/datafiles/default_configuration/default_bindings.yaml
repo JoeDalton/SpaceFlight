@@ -57,6 +57,11 @@ contexts:
       point_target:        ";"
       toggle_mirror:       alt
       radial_menu:         r
+      # Comms answers (see Mission.choose)
+      comms_choice_1:      f1
+      comms_choice_2:      f2
+      comms_choice_3:      f3
+      comms_choice_4:      f4
       # Energy distribution
       energy_engines:      '"'
       energy_lasers:       "'"
@@ -87,6 +92,12 @@ contexts:
       point_target:        gamepad_dpad_up
       toggle_mirror:       gamepad_back
       radial_menu:         gamepad_dpad_down
+      # Comms answers (see Mission.choose): while a question is asked the
+      # d-pad answers it instead of targeting / opening the radial menu
+      comms_choice_1:      gamepad_dpad_up
+      comms_choice_2:      gamepad_dpad_right
+      comms_choice_3:      gamepad_dpad_down
+      comms_choice_4:      gamepad_dpad_left
       cycle_energy:        gamepad_face_y
 
     joystick:

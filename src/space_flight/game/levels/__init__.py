@@ -34,6 +34,12 @@ from space_flight.game.levels.mission3_level import (
     build_mission3_upfront,
     mission3_mission,
 )
+from space_flight.game.levels.mission4_level import (
+    build_mission4_hero_upfront,
+    build_mission4_villain_upfront,
+    mission4_hero_mission,
+    mission4_villain_mission,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -60,8 +66,7 @@ class LevelEntry:
     allow_warp: bool = False
 
 
-#: Every shipped level, keyed by its name as stored in
-#: ``app.configuration["selected_level"]``.
+#: Every shipped level, keyed by its name (``LaunchContext.level_key``).
 LEVELS: dict[str, LevelEntry] = {
     "Mission 1: Rookies": LevelEntry(
         upfront=build_mission1_upfront,
@@ -82,6 +87,18 @@ LEVELS: dict[str, LevelEntry] = {
         mission=mission3_mission,
         description="Escort rebellion transports and protect them "
         "from an imerial ambush.",
+    ),
+    "Mission 4: Counterstrike": LevelEntry(
+        upfront=build_mission4_hero_upfront,
+        mission=mission4_hero_mission,
+        description="Campaign, after siding with the rebels: hunt down the TIEs "
+        "that ambushed the convoy, with what is left of Red squadron.",
+    ),
+    "Mission 4: Turncoat": LevelEntry(
+        upfront=build_mission4_villain_upfront,
+        mission=mission4_villain_mission,
+        description="Campaign, after siding with the Empire: fly an interceptor "
+        "against the rebel pilots you escorted.",
     ),
     "Free Flight": LevelEntry(
         upfront=build_free_flight_upfront,

@@ -1,6 +1,7 @@
 from direct.gui.DirectGui import DirectFrame, DirectLabel, DirectScrolledFrame
 from panda3d.core import TextNode
 
+from space_flight.campaign.session import standalone_launch
 from space_flight.game.levels import LEVELS as LEVEL_REGISTRY
 from space_flight.global_architecture.base_state import BaseState
 from space_flight.menus.menu_utils import CustomButton, MenuNavigator
@@ -69,7 +70,7 @@ class LevelSelectionMenuState(BaseState):
 
     def start_game(self):
         if any(level["name"] == self.menu_selection for level in self.LEVELS):
-            self.app.configuration["selected_level"] = self.menu_selection
+            self.app.launch_context = standalone_launch(self.menu_selection)
             self.menu_selection = None
             self.app.state_manager.replace(self.app.state_manager.GAME_STATE)
 

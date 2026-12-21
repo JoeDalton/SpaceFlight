@@ -22,6 +22,7 @@ from pathlib import Path
 
 import numpy as np
 
+from space_flight.campaign.session import standalone_launch
 from space_flight.headless.harness import DEFAULT_TIME_STEP, HeadlessHarness
 
 
@@ -30,7 +31,7 @@ def main():
     parser.add_argument(
         "--level",
         default="Dev",
-        help="Level to load, as in configuration['selected_level'].",
+        help="Level to load (a key of space_flight.game.levels.LEVELS).",
     )
     parser.add_argument(
         "--steps",
@@ -64,7 +65,7 @@ def main():
 
     harness = HeadlessHarness(time_step=DEFAULT_TIME_STEP)
     try:
-        harness.app.configuration["selected_level"] = args.level
+        harness.app.launch_context = standalone_launch(args.level)
         harness.app.state_manager.push(
             harness.app.state_manager.GAME_STATE, headless=True
         )

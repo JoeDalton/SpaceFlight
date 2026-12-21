@@ -18,6 +18,7 @@ from space_flight.actors.energy import ENGINES, LASERS, SHIELDS
 from space_flight.ai.missile.incoming_missile import IncomingMissile
 from space_flight.game.render_origin import RenderOrigin
 from space_flight.game.scenario import Mission
+from space_flight.ui.comms_choice import CommsPrompt
 from space_flight.ui.hud import (
     BOMB_ASSIST_CUE_OFFSET_Z,
     CHATTER,
@@ -1099,6 +1100,7 @@ def test_hud_shows_hints_smaller_and_never_with_chatter(spaceflight_app):
         player=SimpleNamespace(
             pawn=SimpleNamespace(energy=make_energy_system(has_shields=True))
         ),
+        comms_prompt=CommsPrompt(),
     )
     hud = HUD(game=game)
     try:
@@ -1194,3 +1196,23 @@ def test_energy_hud_blinks_the_engine_gauge_on_a_refused_warp():
     hud.game.player.warp_drive.refused_at_s = 10.0 - WARP_REFUSED_BLINK_PERIOD_S * 0.75
     hud.update()
     assert not hud.engine_gauge.root.isHidden()
+
+
+def test_hud_draws_the_comms_prompt_with_its_keys(spaceflight_app):
+    """The answers show with their bound keys, then only the one picked."""
+    from space_flight.ui.comms_choice import CommsPromptView
+
+    prompt = CommsPrompt()
+    parent = NodePath("hud")
+    view = CommsPromptView(app=spaceflight_app, parent=parent, prompt=prompt)
+    try:
+        assert view.node.getText() == ""
+        prompt.open("Spare them?", ["Let them go", "Open fire"])
+        assert view.node.getText() == "[F1] Let them go\n[F2] Open fire"
+        prompt.pick(1)
+        assert view.node.getText() == "[F2] Open fire"
+        prompt.close()
+        assert view.node.getText() == ""
+    finally:
+        view.clean()
+    assert prompt.on_change is None

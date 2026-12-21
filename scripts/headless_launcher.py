@@ -18,7 +18,7 @@ def main():
     parser.add_argument(
         "--level",
         default="Dev",
-        help='Level to load (as in configuration["selected_level"]), '
+        help="Level to load (a key of space_flight.game.levels.LEVELS), "
         'e.g. "Dev", "Mission 1: Rookies".',
     )
     parser.add_argument(

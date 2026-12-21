@@ -193,6 +193,47 @@ FOURTH_WAVE = WaveSpec(
 )
 
 
+# Campaign only: Imperial interceptors hunting the player, sent when the
+# rebels do not trust them (loyalty["rebels"] below 0); they must fall too
+# before the all clear.
+HUNTERS = WaveSpec(
+    name="hunters",
+    ship_model="tie-interceptor",
+    size=3,
+    spawn_point=at(-300, 5000, 1600),
+    spawn_orientation=facing_south(-300, 5000, 1600),
+    formation_frame=facing_north(-300, 5000, 1600),
+    formation="diamond",
+    waypoints=[at(-300, -1500, 1300)],
+)
+
+# Campaign only: once the convoy is safe, an Imperial commander offers the
+# player to defect -- the demo campaign's fork (flags["side"]).
+FORK_SPEAKER = "Commander Varr"
+FORK_PROMPT = (
+    "Red Seven, this is Commander Varr. Your rebels won't last the year.\n"
+    "Send me your fleet's coordinates and fly for the winning side."
+)
+FORK_OPTIONS = [
+    ("hero", "Cut the transmission"),
+    ("villain", "Send the fleet's coordinates"),
+]
+FORK_TIMEOUT_S = 20  # silence: the player stays with the rebels
+FORK_REPLY_DELAY_S = 0.5
+# The squadron's reply as the transmission comes in, by how much it trusts
+# the player (loyalty["rebels"]): at least TRUSTED, below 0, or in between
+TRUSTED_LOYALTY = 2
+FORK_REPLIES = {
+    "trusted": "Don't listen to him, Seven. We've got your back.",
+    "neutral": "That's an Imperial channel, Seven. Your call.",
+    "suspicious": "Don't do anything stupid, Seven. We're watching you.",
+}
+FORK_ENDINGS = {
+    "hero": "You cut the Imperial transmission. Red squadron flies on.",
+    "villain": "The fleet's coordinates are on their way to the Empire.",
+}
+
+
 def build_mission3_upfront(game: FlightState):
     """
     Build the heavy, up-front part of the level — run synchronously on a black
@@ -230,6 +271,15 @@ def mission3_mission(m: Mission) -> Iterator[None]:
     second_wave = m.wave(SECOND_WAVE)
     third_wave = m.wave(THIRD_WAVE)
     fourth_wave = m.wave(FOURTH_WAVE)
+    hunters = m.wave(HUNTERS)
+
+    # --- the campaign -------------------------------------------------------
+    in_campaign = m.campaign.mode != "standalone"
+    # The escort's pilots, as the campaign knows them; one killed in an
+    # earlier mission flies as an unnamed replacement
+    m.bind_npcs(escort, m.campaign.alive_or_none(RED_NAMES))
+    distrusted = in_campaign and m.campaign.loyalty("rebels") < 0
+    hunters_down = hunters.all_destroyed if distrusted else (lambda: True)
 
     # --- reactive rules, live for the whole mission --------------------------
 
@@ -266,6 +316,7 @@ def mission3_mission(m: Mission) -> Iterator[None]:
         second_wave.all_destroyed,
         third_wave.all_destroyed,
         fourth_wave.all_destroyed,
+        hunters_down,
     )
     convoy_safe = all_of(every_wave_down, transports.alive)
 
@@ -279,13 +330,52 @@ def mission3_mission(m: Mission) -> Iterator[None]:
         done=any_of(convoy_arrived, convoy_safe),
         failed=transports.any_destroyed,
     )
+    # In the campaign, the win waits for the player's answer to the fork
+    forked = False
+
+    def fork_reply() -> Iterator[None]:
+        yield from m.wait(FORK_REPLY_DELAY_S)
+        loyalty = m.campaign.loyalty("rebels")
+        mood = (
+            "trusted"
+            if loyalty >= TRUSTED_LOYALTY
+            else "suspicious"
+            if loyalty < 0
+            else "neutral"
+        )
+        speaker = m.campaign.first_alive(RED_NAMES, "Convoy Lead")
+        m.say(FORK_REPLIES[mood], speaker=speaker)
+
+    def the_fork(text: str) -> Iterator[None]:
+        m.schedule(fork_reply())
+        side = yield from m.choose(
+            FORK_PROMPT,
+            FORK_OPTIONS,
+            key="fork",
+            speaker=FORK_SPEAKER,
+            timeout_s=FORK_TIMEOUT_S,
+            default="hero",
+        )
+        if side is None:
+            return
+        m.campaign.set_flag("side", side)
+        m.victory(f"{text}\n{FORK_ENDINGS[side]}")
+
+    def win(text: str):
+        nonlocal forked
+        if not in_campaign:
+            m.victory(text)
+        elif not forked:
+            forked = True
+            m.schedule(the_fork(text))
+
     m.on(
         m.delay(blockade_past, 3),
-        lambda: m.victory("The convoy reached the fleet. Mission accomplished."),
+        lambda: win("The convoy reached the fleet. Mission accomplished."),
     )
     m.on(
         m.delay(convoy_safe, ALL_CLEAR_VICTORY_DELAY_S),
-        lambda: m.victory(
+        lambda: win(
             "Every enemy wave destroyed. The convoy is safe. Mission accomplished."
         ),
     )
@@ -432,6 +522,18 @@ def mission3_mission(m: Mission) -> Iterator[None]:
         "Red Seven, break and engage!",
         speaker="Red Leader",
     )
+    if distrusted:
+        hunters.spawn(target=m.game.player)
+        m.objective(
+            "Shake off the interceptors",
+            progress=hunters.destroyed_count,
+            goal=HUNTERS.size,
+        )
+        m.say(
+            "Interceptors on an Imperial channel... they knew your call sign,\n"
+            "Seven. Funny, that.",
+            speaker="Red Two",
+        )
 
     yield from m.wait(20)
     # Interceptors hunt fighters: the escort and the player's A-wing.
