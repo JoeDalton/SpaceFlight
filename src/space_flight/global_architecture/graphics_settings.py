@@ -1,7 +1,7 @@
 """
 Graphics settings persistence.
 
-A user-editable configuration/graphics.yaml is layered over a read-only
+A user-editable user_data/settings/graphics.yaml is layered over a read-only
 datafiles/default_configuration/default_graphics.yaml, and the result
 sanitised, so that any missing or invalid key falls back to a sane default.
 

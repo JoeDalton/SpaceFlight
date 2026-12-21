@@ -37,7 +37,7 @@ from panda3d.core import (
     WindowProperties,
 )
 
-from space_flight import CONFIGURATION_PATH
+from space_flight import CONFIGURATION_PATH, DEFAULT_CONFIGURATION_PATH
 
 if TYPE_CHECKING:
     from space_flight.global_architecture.simulator import SpaceFlightSimulator
@@ -965,21 +965,52 @@ class CompositeInputReader:
 # ---------------------------------------------------------------------------
 
 
-def load_bindings(path: Path = CONFIGURATION_PATH / "bindings.yaml") -> dict:
+DEFAULT_BINDINGS_FILE = DEFAULT_CONFIGURATION_PATH / "default_bindings.yaml"
+
+
+def _read_bindings(path: Path) -> dict:
+    with open(path, "r") as f:
+        bindings = yaml.safe_load(f) or {}
+    for key in ("input_type", "global"):
+        bindings.pop(key, None)
+    return bindings
+
+
+def _over_defaults(user: dict, defaults: dict) -> dict:
     """
-    Reads and parses a bindings file, configuration/bindings.yaml by default.
+    The user's values over the defaults, merged dict by dict: an action the
+    user's file lacks (e.g. one added since it was saved) gets its default
+    binding, an action it sets (even to "") keeps the user's.
+    """
+    merged = dict(defaults)
+    for key, value in user.items():
+        if isinstance(value, dict) and isinstance(defaults.get(key), dict):
+            merged[key] = _over_defaults(value, defaults[key])
+        else:
+            merged[key] = value
+    return merged
+
+
+def load_bindings(
+    path: Path = CONFIGURATION_PATH / "bindings.yaml",
+    defaults: Path = DEFAULT_BINDINGS_FILE,
+) -> dict:
+    """
+    Reads and parses a bindings file (the user's, in user_data/settings, by
+    default) over the default bindings: the defaults alone when the file does
+    not exist yet, and the default binding of any action the file lacks.
 
     Drops the keys of older files that every device being live at once made
     obsolete (input_type, global), so they are not saved back.
 
     :param path: Path to the YAML bindings file.
+    :param defaults: Path to the default bindings it is read over.
     :return: Parsed configuration dict.
     """
-    with open(path, "r") as f:
-        bindings = yaml.safe_load(f)
-    for key in ("input_type", "global"):
-        bindings.pop(key, None)
-    return bindings
+    default_bindings = _read_bindings(defaults)
+    if path == defaults or not path.exists():
+        return default_bindings
+    return _over_defaults(_read_bindings(path), default_bindings)
 
 
 def reader_factory(app: SpaceFlightSimulator) -> CompositeInputReader:

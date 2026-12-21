@@ -821,3 +821,68 @@ def test_composite_held_key_does_not_hide_cursor_again():
     app.win.getProperties.return_value.getCursorHidden.return_value = False
     composite.poll()
     assert requested_cursor_hidden(app) == [True, False]
+
+
+# --------------------------------------------------------------------------
+# load_bindings: the user's file over the defaults
+# --------------------------------------------------------------------------
+
+
+def _write_yaml(path, data):
+    import yaml
+
+    path.write_text(yaml.safe_dump(data))
+    return path
+
+
+def test_load_bindings_without_a_user_file_gives_the_defaults(tmp_path):
+    from space_flight import DEFAULT_CONFIGURATION_PATH
+    from space_flight.ui.input_reader import load_bindings
+
+    defaults = load_bindings(DEFAULT_CONFIGURATION_PATH / "default_bindings.yaml")
+    assert load_bindings(tmp_path / "missing.yaml") == defaults
+
+
+def test_load_bindings_fills_actions_missing_from_the_user_file(tmp_path):
+    from space_flight.ui.input_reader import load_bindings
+
+    defaults = _write_yaml(
+        tmp_path / "defaults.yaml",
+        {
+            "dead_zones": {"stick": 0.15},
+            "contexts": {
+                "flight": {"keyboard": {"fire": "space", "comms_choice_1": "f1"}},
+                "hyperspace": {"keyboard": {"drop_hyperspace": "w"}},
+            },
+        },
+    )
+    user = _write_yaml(
+        tmp_path / "user.yaml",
+        {
+            "dead_zones": {"stick": 0.3},
+            "contexts": {"flight": {"keyboard": {"fire": "enter"}}},
+        },
+    )
+    bindings = load_bindings(user, defaults=defaults)
+    assert bindings["dead_zones"] == {"stick": 0.3}
+    assert bindings["contexts"]["flight"]["keyboard"] == {
+        "fire": "enter",
+        "comms_choice_1": "f1",
+    }
+    assert bindings["contexts"]["hyperspace"]["keyboard"] == {"drop_hyperspace": "w"}
+
+
+def test_load_bindings_keeps_a_user_unbinding(tmp_path):
+    """An action the user set to an empty key stays unbound."""
+    from space_flight.ui.input_reader import load_bindings
+
+    defaults = _write_yaml(
+        tmp_path / "defaults.yaml",
+        {"contexts": {"flight": {"keyboard": {"fire": "space"}}}},
+    )
+    user = _write_yaml(
+        tmp_path / "user.yaml", {"contexts": {"flight": {"keyboard": {"fire": ""}}}}
+    )
+    assert load_bindings(user, defaults=defaults)["contexts"]["flight"]["keyboard"] == {
+        "fire": ""
+    }

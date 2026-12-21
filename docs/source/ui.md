@@ -21,7 +21,7 @@ All of it lives in [`src/space_flight/ui/`](https://github.com/JoeDalton/SpaceFl
   pushing a context (e.g. the radial menu over flight) blocks whatever is
   beneath it without either context knowing about the other.
 - Every action name (`"fire"`, `"pause"`, `"throttle_up"`, ...) is resolved
-  through the YAML bindings (`configuration/bindings.yaml`), never
+  through the YAML bindings (`user_data/settings/bindings.yaml` over the defaults), never
   hardcoded to a key, except the keyboard and gamepad menu-navigation keys
   (`MENU_BUTTONS`, see `MenuInputContext` below). Every device is live at once: the readers' `InputState`s
   are merged, and an action fires from whichever device it is bound on.

@@ -9,7 +9,9 @@ from space_flight import _version
 __version__ = _version.__version__
 
 DATAFILES_PATH = Path(__file__).parent / "datafiles"
-CONFIGURATION_PATH = Path(__file__).parent / "configuration"
+USER_DATA_PATH = Path(__file__).parent.parent.parent / "user_data"
+CONFIGURATION_PATH = USER_DATA_PATH / "settings"
+SAVES_PATH = USER_DATA_PATH / "saves"
 DEFAULT_CONFIGURATION_PATH = DATAFILES_PATH / "default_configuration"
 FIXTURES_PATH = Path(__file__).parent.parent.parent / "tests/fixtures"
 CACHE_PATH = Path(__file__).parent.parent.parent / ".cache"

@@ -133,7 +133,9 @@ class TestLoadBindings:
         """
         f = tmp_path / "cfg.yaml"
         f.write_text("input_type: gamepad\nglobal:\n  pause: escape\ndead_zones: {}\n")
-        assert load_bindings(f) == {"dead_zones": {}}
+        no_defaults = tmp_path / "defaults.yaml"
+        no_defaults.write_text("{}\n")
+        assert load_bindings(f, defaults=no_defaults) == {"dead_zones": {}}
 
 
 # ---------------------------------------------------------------------------
@@ -149,14 +151,14 @@ class TestBindingsFiles:
             == DEFAULT_CONFIGURATION_PATH / "default_bindings.yaml"
         )
 
-    @pytest.mark.parametrize("path", [_BINDINGS_FILE, _DEFAULT_BINDINGS_FILE])
+    @pytest.mark.parametrize("path", [_DEFAULT_BINDINGS_FILE])
     def test_shipped_file_has_no_obsolete_keys(self, path):
         with open(path) as f:
             raw = yaml.safe_load(f)
         assert "input_type" not in raw
         assert "global" not in raw
 
-    @pytest.mark.parametrize("path", [_BINDINGS_FILE, _DEFAULT_BINDINGS_FILE])
+    @pytest.mark.parametrize("path", [_DEFAULT_BINDINGS_FILE])
     def test_shipped_file_binds_pause_and_drop_on_keyboard(self, path):
         """
         Escape and Space used to be global bindings; they now live in the
@@ -166,7 +168,7 @@ class TestBindingsFiles:
         assert contexts["flight"]["keyboard"]["pause"] == "escape"
         assert contexts["hyperspace"]["keyboard"]["drop_hyperspace"] == "w"
 
-    @pytest.mark.parametrize("path", [_BINDINGS_FILE, _DEFAULT_BINDINGS_FILE])
+    @pytest.mark.parametrize("path", [_DEFAULT_BINDINGS_FILE])
     @pytest.mark.parametrize("device", ["keyboard", "gamepad", "joystick"])
     def test_loading_screen_drops_out_with_the_warp_key(self, path, device):
         """Jumping and dropping out of hyperspace share one key per device."""
@@ -174,7 +176,7 @@ class TestBindingsFiles:
         warp_key = contexts["flight"][device]["warp"]
         assert contexts["hyperspace"][device]["drop_hyperspace"] == warp_key
 
-    @pytest.mark.parametrize("path", [_BINDINGS_FILE, _DEFAULT_BINDINGS_FILE])
+    @pytest.mark.parametrize("path", [_DEFAULT_BINDINGS_FILE])
     @pytest.mark.parametrize("device", ["keyboard", "gamepad", "joystick"])
     def test_warp_key_is_bound_to_nothing_else_in_flight(self, path, device):
         flight = load_bindings(path)["contexts"]["flight"][device]

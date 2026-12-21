@@ -17,6 +17,7 @@ from space_flight.global_architecture.gameplay_settings import GameplaySettings
 from space_flight.global_architecture.graphics_manager import GraphicsManager
 from space_flight.global_architecture.graphics_settings import GraphicsSettings
 from space_flight.global_architecture.idle_inhibitor import IdleInhibitor
+from space_flight.global_architecture.user_data import ensure_user_data
 from space_flight.menus.gameplay_settings_menu_state import GameplaySettingsMenuState
 from space_flight.menus.graphics_settings_menu_state import GraphicsSettingsMenuState
 from space_flight.menus.input_settings_menu_state import InputSettingsMenuState
@@ -161,6 +162,7 @@ class SpaceFlightSimulator(ShowBase):
             scripted, possibly offscreen, runs such as benchmarks, which push
             :class:`FlightState` themselves
         """
+        ensure_user_data()
         ShowBase.__init__(self)
         self.disableMouse()
 

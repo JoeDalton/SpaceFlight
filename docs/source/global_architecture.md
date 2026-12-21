@@ -144,14 +144,19 @@ The settings own *what the sanitised configuration says*; the manager owns
 *making the engine reflect it*.
 
 [`graphics_settings.py`](../../src/space_flight/global_architecture/graphics_settings.py)'s
-`GraphicsSettings` loads `configuration/graphics.yaml` layered over the
+`GraphicsSettings` loads `user_data/settings/graphics.yaml` layered over the
 read-only `datafiles/default_configuration/default_graphics.yaml`
-(`_deep_merge`). The [input bindings](ui.md) are not layered: `load_bindings`
-reads `configuration/bindings.yaml` alone, and
-`datafiles/default_configuration/default_bindings.yaml` is only read by the
-input settings menu's reset-to-defaults. `sanitise()` then clamps every field to something the renderer can act on (valid display mode,
+(`_deep_merge`). The [input bindings](ui.md) are layered too: `load_bindings`
+reads `user_data/settings/bindings.yaml` over
+`datafiles/default_configuration/default_bindings.yaml`, so an action the
+user's file lacks (e.g. one added since it was saved) gets its default key.
+`sanitise()` then clamps every field to something the renderer can act on (valid display mode,
 minimum window size, mirror resolution in `[0.25, 1.0]`, ...), so a malformed or hand-edited file degrades to defaults instead of
 crashing. `save()` re-sanitises and writes the user file.
+
+The user files live in `user_data/settings/`, a gitignored folder at the
+repository root that `ensure_user_data()` creates at startup (with
+`user_data/saves/` for the campaign saves).
 
 The `world` section is WorldBuilder's: its quality settings for the terrain,
 air, sky, clouds and ocean, as `WorldSettings.to_dict()` writes them (a preset
@@ -216,7 +221,7 @@ make it up:
   reads them (exposed as `GameplaySettings.presets`) and raises if one lacks
   a value or has an invalid one: the file is read-only, so there is nothing
   to fall back on.
-- **`configuration/gameplay.yaml`** (the user file) holds `preset: <name>`
+- **`user_data/settings/gameplay.yaml`** (the user file) holds `preset: <name>`
   only, or `preset: custom` followed by its own values. A named preset always
   takes its values from the presets file, so re-tuning a preset reaches every
   player who picked it; custom values missing from the file come from
