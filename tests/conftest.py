@@ -7,6 +7,10 @@ no audio device) while still giving full access to the scene-graph API,
 loaders, and math types from panda3d.core.
 """
 
+import re
+import shutil
+from pathlib import Path
+
 import pytest
 from panda3d.core import loadPrcFileData
 
@@ -42,3 +46,19 @@ def fake_overlay_factory(monkeypatch):
 
     patch_overlay_building(monkeypatch)
     return make_fake_overlay
+
+
+#: Where tests write the files worth looking at after the run (gitignored)
+TEST_OUTPUT_PATH = Path(__file__).resolve().parent.parent / "target" / "tests"
+
+
+@pytest.fixture
+def output_dir(request) -> Path:
+    """
+    The test's own folder under target/tests/, named after its node id:
+    emptied when the test starts, kept after it for inspection.
+    """
+    folder = TEST_OUTPUT_PATH / re.sub(r"[^\w.-]+", "_", request.node.nodeid)
+    shutil.rmtree(folder, ignore_errors=True)
+    folder.mkdir(parents=True)
+    return folder

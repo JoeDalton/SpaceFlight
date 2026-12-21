@@ -46,7 +46,7 @@ class _StubSplashState:
         self.finished = True
 
 
-def test_common_assets_load_through_splash_state_path(spaceflight_app, tmp_path):
+def test_common_assets_load_through_splash_state_path(spaceflight_app, output_dir):
     """
     Every COMMON_ASSETS_TO_LOAD entry loads without error via
     load_game_assets, from empty in-memory and on-disk caches (a fresh
@@ -55,7 +55,7 @@ def test_common_assets_load_through_splash_state_path(spaceflight_app, tmp_path)
     asset_manager = spaceflight_app.asset_manager
 
     original_cache_dir = ConfigVariableFilename("model-cache-dir").getValue()
-    loadPrcFileData("", f"model-cache-dir {tmp_path}")
+    loadPrcFileData("", f"model-cache-dir {output_dir}")
 
     original_assets = dict(asset_manager.assets)
     asset_manager.assets.clear()

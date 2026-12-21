@@ -52,24 +52,24 @@ def test_record_only_goes_to_latest_timestep(record):
     assert "a" not in record.data[1]
 
 
-def test_save_creates_parquet_file(record, tmp_path):
+def test_save_creates_parquet_file(record, output_dir):
     record.new_time(0.0)
     record.record("value", 3.14)
-    record.filepath = tmp_path / "test_record.parquet"
+    record.filepath = output_dir / "test_record.parquet"
     record.save()
-    assert (tmp_path / "test_record.parquet").exists()
-    df = pd.read_parquet(tmp_path / "test_record.parquet")
+    assert (output_dir / "test_record.parquet").exists()
+    df = pd.read_parquet(output_dir / "test_record.parquet")
     assert "time_s" in df.columns
     assert "value" in df.columns
     assert df["value"].iloc[0] == pytest.approx(3.14)
 
 
-def test_save_multiple_rows(record, tmp_path):
+def test_save_multiple_rows(record, output_dir):
     for i in range(5):
         record.new_time(float(i))
         record.record("step", i)
-    record.filepath = tmp_path / "multi.parquet"
+    record.filepath = output_dir / "multi.parquet"
     record.save()
-    df = pd.read_parquet(tmp_path / "multi.parquet")
+    df = pd.read_parquet(output_dir / "multi.parquet")
     assert len(df) == 5
     assert list(df["time_s"]) == [0.0, 1.0, 2.0, 3.0, 4.0]

@@ -835,19 +835,19 @@ def _write_yaml(path, data):
     return path
 
 
-def test_load_bindings_without_a_user_file_gives_the_defaults(tmp_path):
+def test_load_bindings_without_a_user_file_gives_the_defaults(output_dir):
     from space_flight import DEFAULT_CONFIGURATION_PATH
     from space_flight.ui.input_reader import load_bindings
 
     defaults = load_bindings(DEFAULT_CONFIGURATION_PATH / "default_bindings.yaml")
-    assert load_bindings(tmp_path / "missing.yaml") == defaults
+    assert load_bindings(output_dir / "missing.yaml") == defaults
 
 
-def test_load_bindings_fills_actions_missing_from_the_user_file(tmp_path):
+def test_load_bindings_fills_actions_missing_from_the_user_file(output_dir):
     from space_flight.ui.input_reader import load_bindings
 
     defaults = _write_yaml(
-        tmp_path / "defaults.yaml",
+        output_dir / "defaults.yaml",
         {
             "dead_zones": {"stick": 0.15},
             "contexts": {
@@ -857,7 +857,7 @@ def test_load_bindings_fills_actions_missing_from_the_user_file(tmp_path):
         },
     )
     user = _write_yaml(
-        tmp_path / "user.yaml",
+        output_dir / "user.yaml",
         {
             "dead_zones": {"stick": 0.3},
             "contexts": {"flight": {"keyboard": {"fire": "enter"}}},
@@ -872,16 +872,16 @@ def test_load_bindings_fills_actions_missing_from_the_user_file(tmp_path):
     assert bindings["contexts"]["hyperspace"]["keyboard"] == {"drop_hyperspace": "w"}
 
 
-def test_load_bindings_keeps_a_user_unbinding(tmp_path):
+def test_load_bindings_keeps_a_user_unbinding(output_dir):
     """An action the user set to an empty key stays unbound."""
     from space_flight.ui.input_reader import load_bindings
 
     defaults = _write_yaml(
-        tmp_path / "defaults.yaml",
+        output_dir / "defaults.yaml",
         {"contexts": {"flight": {"keyboard": {"fire": "space"}}}},
     )
     user = _write_yaml(
-        tmp_path / "user.yaml", {"contexts": {"flight": {"keyboard": {"fire": ""}}}}
+        output_dir / "user.yaml", {"contexts": {"flight": {"keyboard": {"fire": ""}}}}
     )
     assert load_bindings(user, defaults=defaults)["contexts"]["flight"]["keyboard"] == {
         "fire": ""

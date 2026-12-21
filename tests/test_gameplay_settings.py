@@ -125,15 +125,15 @@ def _write_yaml(path, data):
 
 
 @pytest.fixture
-def files(tmp_path, monkeypatch):
+def files(output_dir, monkeypatch):
     """
     Point the module at test presets, and at a user file (not created) in
-    tmp_path, which is returned.
+    output_dir, which is returned.
     """
     monkeypatch.setattr(
-        gps, "PRESETS_FILE", _write_yaml(tmp_path / "presets.yaml", _PRESETS)
+        gps, "PRESETS_FILE", _write_yaml(output_dir / "presets.yaml", _PRESETS)
     )
-    user = tmp_path / "user.yaml"
+    user = output_dir / "user.yaml"
     monkeypatch.setattr(gps, "GAMEPLAY_FILE", user)
     return user
 
@@ -236,7 +236,7 @@ class TestLoadPresets:
         ],
     )
     def test_incomplete_or_invalid_preset_raises(
-        self, tmp_path, monkeypatch, side, path, raw
+        self, output_dir, monkeypatch, side, path, raw
     ):
         """The presets file is read-only: there is nothing to fall back on."""
         hard = copy.deepcopy(_VALID)
@@ -248,21 +248,21 @@ class TestLoadPresets:
         else:
             section[path[-1]] = raw
         path_file = _write_yaml(
-            tmp_path / "presets.yaml", {DEFAULT_PRESET: _NORMAL, "hard": hard}
+            output_dir / "presets.yaml", {DEFAULT_PRESET: _NORMAL, "hard": hard}
         )
         monkeypatch.setattr(gps, "PRESETS_FILE", path_file)
         with pytest.raises(ValueError, match="hard"):
             load_presets()
 
-    def test_missing_default_preset_raises(self, tmp_path, monkeypatch):
-        path = _write_yaml(tmp_path / "presets.yaml", {"hard": _VALID})
+    def test_missing_default_preset_raises(self, output_dir, monkeypatch):
+        path = _write_yaml(output_dir / "presets.yaml", {"hard": _VALID})
         monkeypatch.setattr(gps, "PRESETS_FILE", path)
         with pytest.raises(ValueError):
             load_presets()
 
-    def test_custom_preset_name_raises(self, tmp_path, monkeypatch):
+    def test_custom_preset_name_raises(self, output_dir, monkeypatch):
         path = _write_yaml(
-            tmp_path / "presets.yaml",
+            output_dir / "presets.yaml",
             {DEFAULT_PRESET: _NORMAL, CUSTOM_PRESET: _VALID},
         )
         monkeypatch.setattr(gps, "PRESETS_FILE", path)

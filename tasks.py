@@ -27,8 +27,18 @@ def develop_full(c):
     c.run("poetry run pre-commit install")
     c.run("cd ../WorldBuilder && invoke develop")
 
+#: The tests' output files (see tests/conftest.py, output_dir)
+TEST_OUTPUT_PATH = Path("target") / "tests"
+
+
+def _clean_test_output():
+    """Empty target/tests before a full run, so it holds this run's files only."""
+    shutil.rmtree(TEST_OUTPUT_PATH, ignore_errors=True)
+
+
 @task
 def test(c):
+    _clean_test_output()
     c.run("poetry run pytest tests/ -n auto")
 
 
@@ -54,6 +64,7 @@ def deploy(c):
 
 @task
 def coverage(c):
+    _clean_test_output()
     c.run(
         "poetry run pytest tests -v -n auto --cov-report term --cov-report html:htmlcov --cov-report xml --cov=./src/"
     )

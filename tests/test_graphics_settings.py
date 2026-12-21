@@ -222,12 +222,12 @@ class TestSanitise:
 
 
 class TestLoadFile:
-    def test_parses_yaml_to_dict(self, tmp_path):
-        f = _write_yaml(tmp_path / "g.yaml", {"render": {"scale": 0.5}})
+    def test_parses_yaml_to_dict(self, output_dir):
+        f = _write_yaml(output_dir / "g.yaml", {"render": {"scale": 0.5}})
         assert load_yaml(f) == {"render": {"scale": 0.5}}
 
-    def test_empty_file_returns_empty_dict(self, tmp_path):
-        f = tmp_path / "empty.yaml"
+    def test_empty_file_returns_empty_dict(self, output_dir):
+        f = output_dir / "empty.yaml"
         f.write_text("")
         assert load_yaml(f) == {}
 
@@ -238,9 +238,9 @@ class TestLoadFile:
 
 
 class TestLoad:
-    def test_user_file_overlays_defaults(self, tmp_path, monkeypatch):
-        default = _write_yaml(tmp_path / "default.yaml", _VALID)
-        user = _write_yaml(tmp_path / "user.yaml", {"mirror": {"scale": 0.5}})
+    def test_user_file_overlays_defaults(self, output_dir, monkeypatch):
+        default = _write_yaml(output_dir / "default.yaml", _VALID)
+        user = _write_yaml(output_dir / "user.yaml", {"mirror": {"scale": 0.5}})
         monkeypatch.setattr(gs, "DEFAULT_GRAPHICS_FILE", default)
         monkeypatch.setattr(gs, "GRAPHICS_FILE", user)
 
@@ -252,22 +252,22 @@ class TestLoad:
         assert cfg["world"] == _VALID["world"]
         assert cfg["display"]["mode"] == "windowed"
 
-    def test_missing_user_file_uses_defaults(self, tmp_path, monkeypatch):
-        default = _write_yaml(tmp_path / "default.yaml", _VALID)
+    def test_missing_user_file_uses_defaults(self, output_dir, monkeypatch):
+        default = _write_yaml(output_dir / "default.yaml", _VALID)
         monkeypatch.setattr(gs, "DEFAULT_GRAPHICS_FILE", default)
-        monkeypatch.setattr(gs, "GRAPHICS_FILE", tmp_path / "does_not_exist.yaml")
+        monkeypatch.setattr(gs, "GRAPHICS_FILE", output_dir / "does_not_exist.yaml")
         assert GraphicsSettings().config == _VALID
 
-    def test_result_is_sanitised(self, tmp_path, monkeypatch):
-        default = _write_yaml(tmp_path / "default.yaml", _VALID)
-        user = _write_yaml(tmp_path / "user.yaml", {"mirror": {"scale": 99.0}})
+    def test_result_is_sanitised(self, output_dir, monkeypatch):
+        default = _write_yaml(output_dir / "default.yaml", _VALID)
+        user = _write_yaml(output_dir / "user.yaml", {"mirror": {"scale": 99.0}})
         monkeypatch.setattr(gs, "DEFAULT_GRAPHICS_FILE", default)
         monkeypatch.setattr(gs, "GRAPHICS_FILE", user)
         assert GraphicsSettings().config["mirror"]["scale"] == 1.0
 
-    def test_malformed_user_file_falls_back_to_defaults(self, tmp_path, monkeypatch):
-        default = _write_yaml(tmp_path / "default.yaml", _VALID)
-        user = tmp_path / "user.yaml"
+    def test_malformed_user_file_falls_back_to_defaults(self, output_dir, monkeypatch):
+        default = _write_yaml(output_dir / "default.yaml", _VALID)
+        user = output_dir / "user.yaml"
         user.write_text("{ this: is: not: valid: yaml")
         monkeypatch.setattr(gs, "DEFAULT_GRAPHICS_FILE", default)
         monkeypatch.setattr(gs, "GRAPHICS_FILE", user)
@@ -281,9 +281,9 @@ class TestLoad:
 
 
 class TestSave:
-    def test_writes_sanitised_config_to_disk(self, tmp_path, monkeypatch):
-        default = _write_yaml(tmp_path / "default.yaml", _VALID)
-        target = tmp_path / "user.yaml"
+    def test_writes_sanitised_config_to_disk(self, output_dir, monkeypatch):
+        default = _write_yaml(output_dir / "default.yaml", _VALID)
+        target = output_dir / "user.yaml"
         monkeypatch.setattr(gs, "DEFAULT_GRAPHICS_FILE", default)
         monkeypatch.setattr(gs, "GRAPHICS_FILE", target)
 
@@ -294,9 +294,9 @@ class TestSave:
         assert on_disk["mirror"]["scale"] == 1.0
         assert settings.config["mirror"]["scale"] == 1.0
 
-    def test_save_then_load_round_trips(self, tmp_path, monkeypatch):
-        default = _write_yaml(tmp_path / "default.yaml", _VALID)
-        target = tmp_path / "user.yaml"
+    def test_save_then_load_round_trips(self, output_dir, monkeypatch):
+        default = _write_yaml(output_dir / "default.yaml", _VALID)
+        target = output_dir / "user.yaml"
         monkeypatch.setattr(gs, "DEFAULT_GRAPHICS_FILE", default)
         monkeypatch.setattr(gs, "GRAPHICS_FILE", target)
 
@@ -328,11 +328,11 @@ class TestMigrateLegacy:
         user = {"render": {"scale": 0.5}}
         assert _migrate_legacy(user) is user
 
-    def test_load_migrates_an_old_user_file(self, tmp_path, monkeypatch):
+    def test_load_migrates_an_old_user_file(self, output_dir, monkeypatch):
         """The defaults have a world section, so the user file must be migrated
         before it is merged over them."""
-        default = _write_yaml(tmp_path / "default.yaml", _VALID)
-        user = _write_yaml(tmp_path / "user.yaml", {"clouds": {"quality": "ultra"}})
+        default = _write_yaml(output_dir / "default.yaml", _VALID)
+        user = _write_yaml(output_dir / "user.yaml", {"clouds": {"quality": "ultra"}})
         monkeypatch.setattr(gs, "DEFAULT_GRAPHICS_FILE", default)
         monkeypatch.setattr(gs, "GRAPHICS_FILE", user)
 
@@ -385,12 +385,12 @@ class TestMigrateRender:
         render = WorldSettings.from_dict(out["world"]).render
         assert render == RenderSettings(scale=0.67, msaa=8, upscaler=FSR1)
 
-    def test_load_migrates_an_old_user_file(self, tmp_path, monkeypatch):
+    def test_load_migrates_an_old_user_file(self, output_dir, monkeypatch):
         """Merged over defaults with a world section (and no old keys), as the
         shipped ones: no render override there."""
-        default = _write_yaml(tmp_path / "default.yaml", {**_VALID, "world": _HIGH})
+        default = _write_yaml(output_dir / "default.yaml", {**_VALID, "world": _HIGH})
         user = _write_yaml(
-            tmp_path / "user.yaml",
+            output_dir / "user.yaml",
             {"render": {"scale": 0.5}, "antialiasing": {"fxaa": True}},
         )
         monkeypatch.setattr(gs, "DEFAULT_GRAPHICS_FILE", default)
@@ -399,7 +399,7 @@ class TestMigrateRender:
         assert render == RenderSettings(scale=0.5, fxaa=True)
 
 
-def test_mirror_render_settings_take_the_mirror_section(tmp_path, monkeypatch):
+def test_mirror_render_settings_take_the_mirror_section(output_dir, monkeypatch):
     """The mirror's own MSAA, FXAA and FSR 1, the main view's sharpness."""
     config = {
         **_VALID,
@@ -407,18 +407,18 @@ def test_mirror_render_settings_take_the_mirror_section(tmp_path, monkeypatch):
         "world": {"preset": "high", "overrides": {"render": {"sharpness": 0.4}}},
     }
     monkeypatch.setattr(
-        gs, "DEFAULT_GRAPHICS_FILE", _write_yaml(tmp_path / "d", config)
+        gs, "DEFAULT_GRAPHICS_FILE", _write_yaml(output_dir / "d", config)
     )
-    monkeypatch.setattr(gs, "GRAPHICS_FILE", tmp_path / "does_not_exist.yaml")
+    monkeypatch.setattr(gs, "GRAPHICS_FILE", output_dir / "does_not_exist.yaml")
     render = GraphicsSettings().mirror_render_settings()
     assert render == RenderSettings(msaa=8, fxaa=True, upscaler=FSR1, sharpness=0.4)
 
 
-def test_world_settings_reads_the_world_section(tmp_path, monkeypatch):
+def test_world_settings_reads_the_world_section(output_dir, monkeypatch):
     monkeypatch.setattr(
-        gs, "DEFAULT_GRAPHICS_FILE", _write_yaml(tmp_path / "d", _VALID)
+        gs, "DEFAULT_GRAPHICS_FILE", _write_yaml(output_dir / "d", _VALID)
     )
-    monkeypatch.setattr(gs, "GRAPHICS_FILE", tmp_path / "does_not_exist.yaml")
+    monkeypatch.setattr(gs, "GRAPHICS_FILE", output_dir / "does_not_exist.yaml")
     world = GraphicsSettings().world_settings()
     assert world.level.value == "mid"
     assert world.terrain.detail_far == 3000.0

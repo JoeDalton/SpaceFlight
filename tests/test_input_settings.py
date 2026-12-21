@@ -114,26 +114,26 @@ class TestFormatBinding:
 
 
 class TestLoadBindings:
-    def test_nested_structure_preserved(self, tmp_path):
-        f = tmp_path / "cfg.yaml"
+    def test_nested_structure_preserved(self, output_dir):
+        f = output_dir / "cfg.yaml"
         f.write_text("dead_zones:\n  stick: 0.15\n  throttle: 0.04\n")
         result = load_bindings(f)
         assert result["dead_zones"]["stick"] == pytest.approx(0.15)
 
-    def test_float_values_parsed_as_float(self, tmp_path):
-        f = tmp_path / "cfg.yaml"
+    def test_float_values_parsed_as_float(self, output_dir):
+        f = output_dir / "cfg.yaml"
         f.write_text("dead_zones:\n  stick: 0.15\n")
         result = load_bindings(f)
         assert isinstance(result["dead_zones"]["stick"], float)
 
-    def test_drops_obsolete_keys(self, tmp_path):
+    def test_drops_obsolete_keys(self, output_dir):
         """
         input_type and global from older files are dropped, so the menu does
         not save them back.
         """
-        f = tmp_path / "cfg.yaml"
+        f = output_dir / "cfg.yaml"
         f.write_text("input_type: gamepad\nglobal:\n  pause: escape\ndead_zones: {}\n")
-        no_defaults = tmp_path / "defaults.yaml"
+        no_defaults = output_dir / "defaults.yaml"
         no_defaults.write_text("{}\n")
         assert load_bindings(f, defaults=no_defaults) == {"dead_zones": {}}
 

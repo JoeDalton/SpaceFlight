@@ -107,13 +107,13 @@ def test_ship_loadouts_name_shipped_ordnance(path):
 
 
 @pytest.fixture
-def ordnance_directory(tmp_path, monkeypatch):
+def ordnance_directory(output_dir, monkeypatch):
     """
     Point the ordnance loader at an empty directory (and clear its cache).
     """
-    monkeypatch.setattr(ordnance_launcher, "ORDNANCE_PATH", tmp_path)
+    monkeypatch.setattr(ordnance_launcher, "ORDNANCE_PATH", output_dir)
     ordnance_launcher._read_ordnance_configuration.cache_clear()
-    yield tmp_path
+    yield output_dir
     ordnance_launcher._read_ordnance_configuration.cache_clear()
 
 
