@@ -115,3 +115,9 @@ $RECYCLE.BIN/
 
 # Pre-baked cache
 .cache/
+
+# User-written files (settings, saves)
+user_data/
+
+# Generated docs
+docs/source/apidocs/
