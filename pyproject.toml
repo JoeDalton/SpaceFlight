@@ -17,7 +17,7 @@ include = [
 
 [tool.poetry.dependencies]
 python = ">=3.12,<3.15"
-pyarrow = "^23.0.1"
+pyarrow = ">=23.0.1,<27.0.0"
 numpy = "^2.3.5"
 scipy = "^1.13.1"
 numpy-quaternion = "^2024.0.13"
